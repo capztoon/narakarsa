@@ -4,9 +4,11 @@ The Next.js app includes `/login` and `/register` pages connected to the backend
 
 ## Getting Started
 
-Start the backend from `backend/` first. Configure `DATABASE_URL` and `JWT_SECRET`
-in `backend/.env`, then apply the Prisma migration with `npm run db:migrate`
-before starting the API with `npm run dev`. Keep `.env` private.
+Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to
+`frontend/.env`, then fill in the required database and Neon Auth values. Keep
+both `.env` files private. Start the backend from `backend/`; apply the database
+migrations as described in the backend README before starting the API with
+`npm run dev`.
 
 From `frontend/`, install dependencies and start the frontend:
 
@@ -34,6 +36,8 @@ continue to the login page after registering.
 The customer order flow is available at `/orders/new-order/event-type`. It proceeds through event type, vendor search (including map-based city selection), catalog, event details, and checkout. The checkout supports multiple vendors, product delivery or pickup, service appointment requests, and selecting a payment method. Order requests go through the same-origin Next.js API proxy to the backend configured by `NARAKARSA_API_URL`.
 
 Catalog-specific event fields are rendered from the `form_schema` JSON stored on each backend service. Apply the backend order workflow migration before using the order pages. Checkout records orders and pending payment selections; it does not process online payments.
+
+Address selection uses Leaflet and OpenStreetMap tiles, with manual address lookup through the public Nominatim service. No Google Maps billing account or API key is required. Nominatim is a community service with a strict usage policy (including a maximum of one request per second); address lookup is intentionally manual rather than autocomplete. For higher-traffic production use, configure a hosted geocoding provider or self-host one.
 
 ## Learn More
 
