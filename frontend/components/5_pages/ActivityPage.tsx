@@ -15,6 +15,8 @@ import {
   type ActivityTab,
 } from "@/lib/activity-data";
 
+type SelectionMode = "individual" | "all";
+
 export function ActivityPage({ kind }: { kind: ActivityKind }) {
   const isInbox = kind === "inbox";
   const title = isInbox ? "Kotak masuk" : "Notifikasi";
@@ -26,7 +28,8 @@ export function ActivityPage({ kind }: { kind: ActivityKind }) {
   const [activeTab, setActiveTab] = useState<ActivityTab>("main");
   const [activeFilter, setActiveFilter] = useState<ActivityFilter>("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [openItemMenuId, setOpenItemMenuId] = useState<string | null>(null);
+  const [selectionEnabled, setSelectionEnabled] = useState(false);
+  const [selectionMode, setSelectionMode] = useState<SelectionMode>("individual");
 
   const unreadCount = records.filter((record) => record.unread && !record.deleted).length;
   const subtitle = isInbox
@@ -59,6 +62,7 @@ export function ActivityPage({ kind }: { kind: ActivityKind }) {
       current.map((record) => (selectedIds.includes(record.id) ? update(record) : record)),
     );
     setSelectedIds([]);
+    setSelectionMode("individual");
   }
 
   function handleToggleSelectedStar() {
@@ -78,34 +82,49 @@ export function ActivityPage({ kind }: { kind: ActivityKind }) {
         activeFilter={activeFilter}
         activeTab={activeTab}
         selectedIds={selectedIds}
-        openItemMenuId={openItemMenuId}
+        selectionEnabled={selectionEnabled}
+        selectionMode={selectionMode}
         query={query}
-        onSelectFilter={setActiveFilter}
+        onSelectFilter={(filter) => {
+          setActiveFilter(filter);
+          setSelectedIds([]);
+          setSelectionMode("individual");
+        }}
         onSelectTab={(tab) => {
           setActiveTab(tab);
           setSelectedIds([]);
-          setOpenItemMenuId(null);
+          setSelectionMode("individual");
         }}
-        onToggleSelected={(id) =>
+        onToggleSelectionMode={(enabled) => {
+          setSelectionEnabled(enabled);
+          setSelectionMode("individual");
+          setSelectedIds([]);
+        }}
+        onSelectSelectionMode={(mode) => {
+          setSelectionEnabled(true);
+          setSelectionMode(mode);
+          setSelectedIds(mode === "all" ? visibleRecords.map((record) => record.id) : []);
+        }}
+        onToggleSelected={(id) => {
+          setSelectionMode("individual");
           setSelectedIds((current) =>
             current.includes(id)
               ? current.filter((selectedId) => selectedId !== id)
               : [...current, id],
-          )
-        }
+          );
+        }}
         onToggleSelectedStar={handleToggleSelectedStar}
         onToggleSelectedDeleted={() =>
           updateSelected((record) => ({ ...record, deleted: activeTab !== "deleted" }))
         }
         onRead={(id) => updateRecord(id, (record) => ({ ...record, unread: false }))}
-        onToggleMenu={(id) => setOpenItemMenuId((openId) => (openId === id ? null : id))}
         onToggleStar={(id) => {
           updateRecord(id, (record) => ({ ...record, starred: !record.starred }));
-          setOpenItemMenuId(null);
         }}
         onToggleDeleted={(id) => {
           updateRecord(id, (record) => ({ ...record, deleted: !record.deleted }));
-          setOpenItemMenuId(null);
+          setSelectedIds((current) => current.filter((selectedId) => selectedId !== id));
+          setSelectionMode("individual");
         }}
         onClearSearch={() => setQuery("")}
       />
