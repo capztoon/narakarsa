@@ -33,7 +33,7 @@ export function ToolsHub({
   const ActiveToolIcon = activeTool?.icon;
 
   return (
-    <div className="py-6 sm:py-8">
+    <div>
       <div className="mb-3 flex justify-end lg:hidden">
         <Button
           type="button"

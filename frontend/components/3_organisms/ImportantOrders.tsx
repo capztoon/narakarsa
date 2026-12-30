@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
-import { Badge, Card } from "../1_atoms";
-import { EmptyState, OrderCard } from "../2_molecules";
+import { ChevronRight } from "lucide-react";
+import { Badge } from "../1_atoms";
+import { Carousel, EmptyState, OrderCard } from "../2_molecules";
 
 export interface OrderItem {
   id: string;
@@ -24,72 +23,12 @@ export function ImportantOrders({
   orders: OrderItem[];
   query?: string;
 }) {
-  const orderListRef = useRef<HTMLDivElement>(null);
-
-  const scrollOrders = (axis: "horizontal" | "vertical", direction: -1 | 1) => {
-    const orderList = orderListRef.current;
-    if (!orderList) return;
-
-    const distance =
-      axis === "horizontal"
-        ? orderList.clientWidth * 0.85
-        : orderList.clientHeight / 3;
-
-    orderList.scrollBy({
-      left: axis === "horizontal" ? direction * distance : 0,
-      top: axis === "vertical" ? direction * distance : 0,
-      behavior: "smooth",
-    });
-  };
-
   return (
-    <Card variant="outlined" className="p-5 lg:p-6">
+    <div className="w-full min-w-0 max-w-full overflow-hidden px-0 lg:border-l lg:border-outline lg:pl-5">
       <div>
         <div className="mb-5 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight text-on-surface">Pesanan penting</h2>
-          </div>
+          <h2 className="text-lg font-semibold tracking-tight text-on-surface">Pesanan penting</h2>
           <div className="flex items-center gap-2">
-            {orders.length > 0 && (
-              <>
-                <div className="flex items-center gap-1 lg:hidden">
-                  <button
-                    type="button"
-                    aria-label="Geser pesanan ke kiri"
-                    onClick={() => scrollOrders("horizontal", -1)}
-                    className="grid h-8 w-8 place-items-center rounded-full text-on-surface-muted transition hover:bg-surface-high hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Geser pesanan ke kanan"
-                    onClick={() => scrollOrders("horizontal", 1)}
-                    className="grid h-8 w-8 place-items-center rounded-full text-on-surface-muted transition hover:bg-surface-high hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="hidden items-center gap-1 lg:flex">
-                  <button
-                    type="button"
-                    aria-label="Geser pesanan ke atas"
-                    onClick={() => scrollOrders("vertical", -1)}
-                    className="grid h-8 w-8 place-items-center rounded-full text-on-surface-muted transition hover:bg-surface-high hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    <ChevronUp className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Geser pesanan ke bawah"
-                    onClick={() => scrollOrders("vertical", 1)}
-                    className="grid h-8 w-8 place-items-center rounded-full text-on-surface-muted transition hover:bg-surface-high hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    <ChevronDown className="h-4 w-4" />
-                  </button>
-                </div>
-              </>
-            )}
             <Badge variant="tonal">{orders.length}</Badge>
           </div>
         </div>
@@ -104,19 +43,28 @@ export function ImportantOrders({
             }
           />
         ) : (
-          <div
-            ref={orderListRef}
-            role="region"
-            aria-label="Daftar pesanan penting"
-            tabIndex={0}
-            className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain scroll-smooth pb-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:max-h-[26.5rem] lg:flex-col lg:snap-y lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-y-contain lg:pb-0"
+          <Carousel
+            orientation="responsive"
+            displayMode="fit"
+            mobileDisplayMode="single"
+            totalDots={orders.length}
+            ariaLabel="Daftar pesanan penting"
+            itemLabel="pesanan"
+            fitViewportBottomInset={96}
+            fitPageCount={1}
+            arrowInset={5}
+            contentInset={16}
+            viewportClassName="overscroll-contain pb-2"
           >
             {orders.map((order) => (
-              <div key={order.id} className="w-[min(88%,20rem)] shrink-0 snap-start lg:w-full">
+              <div
+                key={order.id}
+                className="w-full shrink-0 snap-start"
+              >
                 <OrderCard {...order} />
               </div>
             ))}
-          </div>
+          </Carousel>
         )}
       </div>
 
@@ -128,6 +76,6 @@ export function ImportantOrders({
           Lihat semua pesanan <ChevronRight className="h-4 w-4" />
         </Link>
       </div>
-    </Card>
+    </div>
   );
 }

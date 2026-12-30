@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { UserRoundCheck, UserRoundPlus } from "lucide-react";
-import { Avatar, Badge, Button, Card } from "../1_atoms";
+import { Avatar, Badge, Card } from "../1_atoms";
+import { FOLLOWERS, FOLLOWING, type ConnectionAccount } from "@/lib/connection-data";
 
 export const POST_TOPICS = [
   { value: "Semua", label: "Semua" },
+  { value: "Populer", label: "Populer" },
   { value: "Terdekat", label: "Terdekat" },
   { value: "Promo", label: "Promo" },
   { value: "Pernikahan", label: "Pernikahan" },
@@ -19,24 +20,10 @@ export const POST_TOPICS = [
 
 export type PostTopic = (typeof POST_TOPICS)[number]["value"];
 
-const FOLLOWERS = [
-  { name: "Rania Putri", handle: "raniadekor", category: "Dekorasi acara" },
-  { name: "Nadia Putri", handle: "nadiaputri", category: "Penyelenggara acara" },
-  { name: "Kreasi Kita", handle: "kreasikita", category: "Event organizer" },
-];
-
-const FOLLOWING = [
-  { name: "Alya Wedding", handle: "alyawedding", category: "Wedding organizer" },
-  { name: "Mawar Decor", handle: "mawardecor", category: "Dekorasi acara" },
-  { name: "Dapur Rasa", handle: "dapurrasa", category: "Katering" },
-];
-
-type ConnectionList = "followers" | "following";
-
 function CreatorLinks({
   creators,
 }: {
-  creators: typeof FOLLOWERS;
+  creators: ConnectionAccount[];
 }) {
   return (
     <div className="mt-3 space-y-3">
@@ -62,54 +49,26 @@ function CreatorLinks({
 }
 
 export function MobileConnectionsMenu() {
-  const [activeList, setActiveList] = useState<ConnectionList | null>(null);
-  const creators = activeList === "followers" ? FOLLOWERS : FOLLOWING;
-  const title = activeList === "followers" ? "Pengikut" : "Mengikuti";
-
   return (
-    <div className="relative flex shrink-0 items-center gap-1 lg:hidden">
-      <Button
-        type="button"
-        variant={activeList === "followers" ? "tonal" : "text"}
-        size="icon"
-        aria-label="Lihat pengikut"
-        aria-expanded={activeList === "followers"}
-        onClick={() =>
-          setActiveList((current) => (current === "followers" ? null : "followers"))
-        }
-        className="h-9 w-9 rounded-xl"
+    <nav
+      aria-label="Daftar koneksi"
+      className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-outline bg-white p-1 shadow-sm lg:hidden"
+    >
+      <Link
+        href="/followers"
+        aria-label="Lihat daftar pengikut"
+        className="grid size-8 place-items-center rounded-lg text-on-surface-muted transition hover:bg-surface-high hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <UserRoundCheck className="h-4 w-4" />
-      </Button>
-      <Button
-        type="button"
-        variant={activeList === "following" ? "tonal" : "text"}
-        size="icon"
-        aria-label="Lihat akun yang diikuti"
-        aria-expanded={activeList === "following"}
-        onClick={() =>
-          setActiveList((current) => (current === "following" ? null : "following"))
-        }
-        className="h-9 w-9 rounded-xl"
+        <UserRoundCheck className="h-4 w-4" aria-hidden="true" />
+      </Link>
+      <Link
+        href="/following"
+        aria-label="Lihat daftar akun yang diikuti"
+        className="grid size-8 place-items-center rounded-lg text-on-surface-muted transition hover:bg-surface-high hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <UserRoundPlus className="h-4 w-4" />
-      </Button>
-
-      {activeList && (
-        <Card
-          variant="outlined"
-          className="absolute left-0 top-full z-30 mt-2 w-64 p-3 shadow-lg"
-        >
-          <section aria-label={title}>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-on-surface">{title}</h2>
-              <Badge className="rounded-full">{creators.length}</Badge>
-            </div>
-            <CreatorLinks creators={creators} />
-          </section>
-        </Card>
-      )}
-    </div>
+        <UserRoundPlus className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    </nav>
   );
 }
 
@@ -147,7 +106,9 @@ export function PostsDiscoverySidebar({
         <Card variant="outlined" className="p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-on-surface">Pengikut</h2>
-            <Badge className="rounded-full">{FOLLOWERS.length}</Badge>
+            <Link href="/followers" className="text-xs font-medium text-black hover:underline">
+              Lihat semua <Badge className="ml-1 rounded-full">{FOLLOWERS.length}</Badge>
+            </Link>
           </div>
           <CreatorLinks creators={FOLLOWERS} />
         </Card>
@@ -155,7 +116,9 @@ export function PostsDiscoverySidebar({
         <Card variant="outlined" className="p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-on-surface">Akun yang diikuti</h2>
-            <Badge className="rounded-full">{FOLLOWING.length}</Badge>
+            <Link href="/following" className="text-xs font-medium text-black hover:underline">
+              Lihat semua <Badge className="ml-1 rounded-full">{FOLLOWING.length}</Badge>
+            </Link>
           </div>
           <CreatorLinks creators={FOLLOWING} />
         </Card>

@@ -17,7 +17,7 @@ export function ProfileMenuSection({
   entries: ProfileMenuEntry[];
 }) {
   return (
-    <Card variant="outlined" className="p-4 sm:p-5">
+    <Card variant="outlined" className="min-w-0 p-4 sm:p-5">
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-on-surface-muted">
         {title}
       </h2>

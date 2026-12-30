@@ -4,6 +4,7 @@ import { CompactPostCard, EmptyState } from "../2_molecules";
 
 const POPULAR_POSTS = [
   {
+    id: "rani-decor-1",
     category: "Tips acara",
     author: "Rania Putri",
     handle: "@raniadekor",
@@ -15,6 +16,7 @@ const POPULAR_POSTS = [
     imageCount: 3,
   },
   {
+    id: "alya-wedding-1",
     category: "Pernikahan",
     author: "Alya Wedding",
     handle: "@alyawedding",
@@ -26,6 +28,7 @@ const POPULAR_POSTS = [
     imageCount: 4,
   },
   {
+    id: "mawar-decor-1",
     category: "Dekorasi",
     author: "Mawar Decor",
     handle: "@mawardecor",

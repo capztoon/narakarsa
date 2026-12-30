@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, ShoppingBag, Newspaper, QrCode, CalendarPlus } from "lucide-react";
-import { Modal } from "@/components/2_molecules";
+import { BottomDrawer } from "@/components/2_molecules";
 import { Button } from "../1_atoms";
 
 const CREATE_ACTIONS = [
@@ -58,6 +58,26 @@ export function CreateFab({
 
         setOpen(true);
     }
+    const renderCreateActions = (actions = CREATE_ACTIONS) => (
+        <div className="space-y-2">
+            {actions.map(({ title, description, icon: Icon, href }) => (
+                <button
+                    key={title}
+                    type="button"
+                    onClick={() => handleSelect(href)}
+                    className="flex w-full items-center gap-4 rounded-2xl p-3 text-left transition hover:bg-surface"
+                >
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-tonal text-on-tonal">
+                        <Icon className="h-5 w-5" />
+                    </div>
+                    <div>
+                        <p className="text-sm font-semibold text-on-surface">{title}</p>
+                        <p className="text-xs text-on-surface-muted">{description}</p>
+                    </div>
+                </button>
+            ))}
+        </div>
+    );
 
     return (
         <>
@@ -72,27 +92,15 @@ export function CreateFab({
             </Button>
 
             {label.trim().toLowerCase() === "create" && (
-                <Modal open={open} onClose={() => setOpen(false)} title="Buat Baru">
-                <div className="space-y-2">
-                    {CREATE_ACTIONS.map(({ title, description, icon: Icon, href }) => (
-                        <button
-                            key={title}
-                            type="button"
-                            onClick={() => handleSelect(href)}
-                            className="flex w-full items-center gap-4 rounded-2xl p-3 text-left transition hover:bg-surface"
-                        >
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-tonal text-on-tonal">
-                                <Icon className="h-5 w-5" />
-                            </div>
-                            <div>
-                                <p className="text-sm font-semibold text-on-surface">{title}</p>
-                                <p className="text-xs text-on-surface-muted">{description}</p>
-                            </div>
-                        </button>
-                    ))}
-                </div>
-            </Modal>
-        )}
+                <BottomDrawer
+                    open={open}
+                    onClose={() => setOpen(false)}
+                    title="Buat Baru"
+                    primaryContent={renderCreateActions(CREATE_ACTIONS.slice(0, 2))}
+                >
+                    {renderCreateActions()}
+                </BottomDrawer>
+            )}
         </>
     );
 }
