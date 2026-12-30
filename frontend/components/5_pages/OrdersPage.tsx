@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/2_molecules";
-import { OrdersBoard } from "@/components/3_organisms";
+import { CreateFab, OrdersBoard } from "@/components/3_organisms";
 import { useGlobalSearch } from "@/components/4_templates/GlobalSearchContext";
 import {
   ORDER_STATUS_LABELS,
@@ -206,14 +206,9 @@ const ACTION_NOTICES: Record<OrderAction, string> = {
   confirmPayment: "Pembayaran dikonfirmasi. Pesanan dipindahkan ke Riwayat pesanan.",
 };
 
-const ORDER_VIEWS: { id: OrderView; label: string }[] = [
-  { id: "customerOrders", label: "Pesanan pelanggan" },
-  { id: "myOrders", label: "Pesanan saya" },
-];
-
 export function OrdersPage() {
   const { query, setQuery } = useGlobalSearch();
-  const [activeView, setActiveView] = useState<OrderView>("customerOrders");
+  const activeView: OrderView = "myOrders";
   const [ordersByView, setOrdersByView] = useState(INITIAL_ORDERS);
   const [notice, setNotice] = useState("");
 
@@ -287,34 +282,8 @@ export function OrdersPage() {
   }
 
   return (
-    <div className="py-6 sm:py-8">
-      <h1 className="sr-only">Pesanan</h1>
-
-      <div className="mb-4 border-b border-outline">
-        <div className="flex gap-2" role="tablist" aria-label="Jenis pesanan">
-          {ORDER_VIEWS.map(({ id, label }) => (
-            <button
-              key={id}
-              id={`${id}-tab`}
-              type="button"
-              role="tab"
-              aria-selected={activeView === id}
-              aria-controls="orders-panel"
-              onClick={() => {
-                setActiveView(id);
-                setNotice("");
-              }}
-              className={`relative -mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
-                activeView === id
-                  ? "border-primary text-primary"
-                  : "border-transparent text-on-surface-muted hover:text-on-surface"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div>
+      <h1 className="mb-4 text-xl font-semibold text-on-surface">Pesanan saya</h1>
 
       {notice && (
         <p
@@ -325,10 +294,9 @@ export function OrdersPage() {
         </p>
       )}
 
-      <div
+      <section
         id="orders-panel"
-        role="tabpanel"
-        aria-labelledby={`${activeView}-tab`}
+        aria-label="Daftar pesanan saya"
         className="space-y-4"
       >
         {visibleOrders.length > 0 ? (
@@ -345,7 +313,9 @@ export function OrdersPage() {
         <p className="text-xs text-on-surface-muted">
           Perubahan status dan pelacakan pada halaman ini merupakan simulasi.
         </p>
-      </div>
+      </section>
+
+      <CreateFab label="Order"/>
     </div>
   );
 }

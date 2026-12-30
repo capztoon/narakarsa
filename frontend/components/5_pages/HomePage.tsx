@@ -13,6 +13,8 @@ import {
   type OrderItem,
 } from "@/components/3_organisms";
 import { useGlobalSearch } from "@/components/4_templates/GlobalSearchContext";
+import { useSession } from "@/components/4_templates/SessionContext";
+import { WelcomePage } from "./WelcomePage";
 
 const SERVICE_CATEGORIES: { name: string; href: string }[] = [
   { name: "Pernikahan", href: "/posts?category=pernikahan" },
@@ -69,6 +71,7 @@ const SAMPLE_ORDERS: OrderItem[] = [
 
 export function HomePage() {
   const { query } = useGlobalSearch();
+  const { user } = useSession();
   const searchTerm = query.trim().toLocaleLowerCase("id");
 
   const filteredCategories = useMemo(() => {
@@ -87,9 +90,11 @@ export function HomePage() {
     );
   }, [searchTerm]);
 
+  if (!user) return <WelcomePage />;
+
   return (
-    <div className="py-6 sm:py-8">
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.85fr)]">
+    <div>
+      <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.85fr)]">
         <div className="order-2 space-y-5 lg:order-1">
           <QuickAccessTools query={query} />
 
@@ -131,7 +136,7 @@ export function HomePage() {
           <PopularPosts query={query} />
         </div>
 
-        <aside className="order-1 min-w-0 lg:sticky lg:top-6 lg:order-2">
+        <aside className="order-1 w-full min-w-0 max-w-full overflow-hidden lg:sticky lg:top-6 lg:order-2">
           <ImportantOrders orders={filteredOrders} query={query} />
         </aside>
       </div>
