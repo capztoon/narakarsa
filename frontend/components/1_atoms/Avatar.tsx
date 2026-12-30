@@ -26,7 +26,11 @@ export function Avatar({ src, name, size = "md", className }: AvatarProps) {
       <img
         src={src}
         alt={name}
-        className={cn("rounded-full bg-surface-high object-cover", sizes[size], className)}
+        className={cn(
+          "aspect-square shrink-0 rounded-full bg-surface-high object-cover",
+          sizes[size],
+          className,
+        )}
       />
     );
   }
@@ -34,7 +38,7 @@ export function Avatar({ src, name, size = "md", className }: AvatarProps) {
   return (
     <div
       className={cn(
-        "flex items-center justify-center rounded-full bg-tonal font-medium text-on-tonal",
+        "flex aspect-square shrink-0 items-center justify-center rounded-full bg-tonal font-medium text-on-tonal",
         sizes[size],
         className
       )}

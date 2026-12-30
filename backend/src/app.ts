@@ -1,17 +1,30 @@
 import "dotenv/config";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
-import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import morgan from "morgan";
 import { authRouter } from "./auth/auth.routes";
+import { profileRouter } from "./profiles/profile.routes";
+import { storageRouter } from "./storage/storage.routes";
+import { orderRouter } from "./orders/order.routes";
+
+function getFrontendOrigin(): string {
+  const configuredOrigin = process.env.FRONTEND_ORIGIN ?? process.env.FRONTEND_URL;
+  if (!configuredOrigin) return "http://localhost:3000";
+
+  try {
+    return new URL(configuredOrigin).origin;
+  } catch {
+    throw new Error("FRONTEND_ORIGIN or FRONTEND_URL must be a valid URL");
+  }
+}
 
 export const app = express();
 
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.FRONTEND_ORIGIN ?? "http://localhost:3000",
+    origin: getFrontendOrigin(),
   }),
 );
 app.use(express.json({ limit: "10kb" }));
@@ -22,22 +35,33 @@ app.get("/health", (_request, response) => {
 });
 
 app.use(
-  "/api/auth",
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 10,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    handler: (_request, response) => {
-      response.status(429).json({ error: "Too many authentication attempts" });
-    },
+  "/api/storage",
+  express.raw({
+    type: ["image/jpeg", "image/png", "image/webp"],
+    limit: "5mb",
   }),
-  authRouter,
+  storageRouter,
 );
+
+app.use("/api/profiles", profileRouter);
+
+app.use("/api/auth", authRouter);
+
+app.use("/api/orders", orderRouter);
 
 const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
   if (error instanceof SyntaxError && "body" in error) {
     response.status(400).json({ error: "Request body must be valid JSON" });
+    return;
+  }
+
+  if (
+    error &&
+    typeof error === "object" &&
+    "type" in error &&
+    error.type === "entity.too.large"
+  ) {
+    response.status(413).json({ error: "Image must be 5 MB or smaller" });
     return;
   }
 

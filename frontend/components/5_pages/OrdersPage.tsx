@@ -1,222 +1,39 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { LoaderCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { EmptyState } from "@/components/2_molecules";
 import { CreateFab, OrdersBoard } from "@/components/3_organisms";
 import { useGlobalSearch } from "@/components/4_templates/GlobalSearchContext";
-import {
-  ORDER_STATUS_LABELS,
-  type BoardOrder,
-  type OrderAction,
-  type OrderTracking,
-  type OrderView,
-} from "@/lib/order-types";
-
-const CUSTOMER_ORDERS: BoardOrder[] = [
-  {
-    id: "ORD-101",
-    eventName: "Pernikahan Alya & Reza",
-    serviceName: "Paket undangan pernikahan",
-    otherParty: "Nadia Putri",
-    date: "18 Des 2026 · 10.00",
-    location: "Bandung, Jawa Barat",
-    amount: 2400000,
-    status: "unconfirmed",
-    deliveryMethod: "Pengiriman kurir",
-    paymentMethod: "Lunas",
-  },
-  {
-    id: "ORD-102",
-    eventName: "Ulang Tahun Keisha",
-    serviceName: "Meja dessert custom",
-    otherParty: "Dimas Pratama",
-    date: "20 Des 2026 · 18.30",
-    location: "Dago, Bandung",
-    amount: 3250000,
-    status: "processed",
-    deliveryMethod: "Ambil sendiri",
-    paymentMethod: "Bayar di tempat",
-  },
-  {
-    id: "ORD-103",
-    eventName: "Pertunangan Nisa & Fajar",
-    serviceName: "Kartu undangan personal",
-    otherParty: "Nisa Rahma",
-    date: "22 Des 2026 · 09.00",
-    location: "Lembang, Bandung",
-    amount: 1850000,
-    status: "inTransit",
-    deliveryMethod: "Pengiriman kurir",
-    paymentMethod: "Lunas",
-    tracking: {
-      carrier: "JNE",
-      trackingNumber: "JNE-8724-1950",
-      lastUpdate: "Paket berada di pusat sortir Bandung",
-      estimatedDelivery: "19 Des 2026",
-    },
-  },
-  {
-    id: "ORD-104",
-    eventName: "Makan Malam Anniversary",
-    serviceName: "Layanan katering privat",
-    otherParty: "Dapur Rasa",
-    date: "27 Des 2026 · 19.00",
-    location: "Bandung, Jawa Barat",
-    amount: 3800000,
-    status: "finished",
-    deliveryMethod: "Ambil sendiri",
-    paymentMethod: "Bayar di tempat",
-  },
-  {
-    id: "ORD-105",
-    eventName: "Pesta Akhir Tahun",
-    serviceName: "Musik akustik live",
-    otherParty: "Nada di Hati",
-    date: "30 Des 2026 · 19.00",
-    location: "Bandung, Jawa Barat",
-    amount: 5000000,
-    status: "declined",
-    deliveryMethod: "Ambil sendiri",
-    paymentMethod: "Lunas",
-  },
-  {
-    id: "ORD-106",
-    eventName: "Resepsi Garden",
-    serviceName: "Rangkaian bunga meja",
-    otherParty: "Mawar Decor",
-    date: "8 Des 2026 · 17.00",
-    location: "Bandung, Jawa Barat",
-    amount: 2750000,
-    status: "fulfilled",
-    deliveryMethod: "Pengiriman kurir",
-    paymentMethod: "Lunas",
-    tracking: {
-      carrier: "SiCepat",
-      trackingNumber: "SCP-4410-8271",
-      lastUpdate: "Pesanan telah diterima",
-      estimatedDelivery: "8 Des 2026",
-    },
-  },
-];
-
-const MY_ORDERS: BoardOrder[] = [
-  {
-    id: "ORD-201",
-    eventName: "Pernikahan Alya & Reza",
-    serviceName: "Paket fotografi pernikahan",
-    otherParty: "Sore Studio",
-    date: "18 Des 2026 · 10.00",
-    location: "Bandung, Jawa Barat",
-    amount: 8500000,
-    status: "unconfirmed",
-    deliveryMethod: "Ambil sendiri",
-    paymentMethod: "Lunas",
-  },
-  {
-    id: "ORD-202",
-    eventName: "Ulang Tahun Keisha",
-    serviceName: "Kue ulang tahun custom",
-    otherParty: "Dapur Rasa",
-    date: "20 Des 2026 · 18.30",
-    location: "Dago, Bandung",
-    amount: 1250000,
-    status: "processed",
-    deliveryMethod: "Pengiriman kurir",
-    paymentMethod: "Bayar di tempat",
-  },
-  {
-    id: "ORD-203",
-    eventName: "Pertunangan Nisa & Fajar",
-    serviceName: "Kartu undangan cetak",
-    otherParty: "Narakarsa Invitation",
-    date: "22 Des 2026 · 09.00",
-    location: "Lembang, Bandung",
-    amount: 980000,
-    status: "inTransit",
-    deliveryMethod: "Pengiriman kurir",
-    paymentMethod: "Lunas",
-    tracking: {
-      carrier: "SiCepat",
-      trackingNumber: "SCP-2257-6193",
-      lastUpdate: "Kurir sedang menuju alamat tujuan",
-      estimatedDelivery: "18 Des 2026",
-    },
-  },
-  {
-    id: "ORD-204",
-    eventName: "Makan Malam Keluarga",
-    serviceName: "Katering untuk acara keluarga",
-    otherParty: "Dapur Rasa",
-    date: "27 Des 2026 · 19.00",
-    location: "Bandung, Jawa Barat",
-    amount: 3800000,
-    status: "delivered",
-    deliveryMethod: "Pengiriman kurir",
-    paymentMethod: "Lunas",
-    tracking: {
-      carrier: "JNE",
-      trackingNumber: "JNE-7182-4401",
-      lastUpdate: "Pesanan telah tiba di alamat tujuan",
-      estimatedDelivery: "17 Des 2026",
-    },
-  },
-  {
-    id: "ORD-205",
-    eventName: "Kumpul Komunitas",
-    serviceName: "Sewa sistem suara acara",
-    otherParty: "Kreasi Kita",
-    date: "5 Des 2026 · 14.00",
-    location: "Bandung, Jawa Barat",
-    amount: 1600000,
-    status: "declined",
-    deliveryMethod: "Ambil sendiri",
-    paymentMethod: "Lunas",
-  },
-  {
-    id: "ORD-206",
-    eventName: "Resepsi Garden",
-    serviceName: "Rangkaian bunga meja",
-    otherParty: "Mawar Decor",
-    date: "29 Nov 2026 · 17.00",
-    location: "Bandung, Jawa Barat",
-    amount: 2750000,
-    status: "fulfilled",
-    deliveryMethod: "Pengiriman kurir",
-    paymentMethod: "Lunas",
-    tracking: {
-      carrier: "JNE",
-      trackingNumber: "JNE-9614-2830",
-      lastUpdate: "Pesanan telah diterima",
-      estimatedDelivery: "29 Nov 2026",
-    },
-  },
-];
-
-const INITIAL_ORDERS: Record<OrderView, BoardOrder[]> = {
-  customerOrders: CUSTOMER_ORDERS,
-  myOrders: MY_ORDERS,
-};
-
-const ACTION_NOTICES: Record<OrderAction, string> = {
-  confirm: "Pesanan dikonfirmasi dan dipindahkan ke Sedang berjalan.",
-  decline: "Pesanan ditolak dan dipindahkan ke Riwayat pesanan.",
-  startDelivery: "Pengiriman dimulai. Informasi pelacakan contoh telah ditambahkan.",
-  markDelivered: "Pesanan ditandai terkirim.",
-  complete: "Penyelesaian pesanan diperbarui.",
-  confirmPayment: "Pembayaran dikonfirmasi. Pesanan dipindahkan ke Riwayat pesanan.",
-};
+import type { BoardOrder } from "@/lib/order-types";
+import { getMyOrders } from "@/services/order.service";
 
 export function OrdersPage() {
+  const router = useRouter();
   const { query, setQuery } = useGlobalSearch();
-  const activeView: OrderView = "myOrders";
-  const [ordersByView, setOrdersByView] = useState(INITIAL_ORDERS);
-  const [notice, setNotice] = useState("");
+  const [orders, setOrders] = useState<BoardOrder[]>([]);
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getMyOrders(controller.signal)
+      .then(setOrders)
+      .catch((loadError: unknown) => {
+        if (loadError instanceof Error && loadError.name === "AbortError") return;
+        setError(loadError instanceof Error ? loadError.message : "Pesanan gagal dimuat.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
+  }, [retry]);
 
   const visibleOrders = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("id");
-    const orders = ordersByView[activeView];
     if (!term) return orders;
-
     return orders.filter((order) =>
       [
         order.id,
@@ -227,95 +44,56 @@ export function OrdersPage() {
         order.location,
         order.deliveryMethod,
         order.paymentMethod,
-        ORDER_STATUS_LABELS[order.status],
-        order.tracking?.trackingNumber ?? "",
       ]
         .join(" ")
         .toLocaleLowerCase("id")
         .includes(term),
     );
-  }, [activeView, ordersByView, query]);
-
-  function handleOrderAction(orderId: string, action: OrderAction) {
-    const currentOrder = ordersByView[activeView].find((order) => order.id === orderId);
-    if (!currentOrder) return;
-
-    setOrdersByView((current) => ({
-      ...current,
-      [activeView]: current[activeView].map((order) => {
-        if (order.id !== orderId) return order;
-
-        switch (action) {
-          case "confirm":
-            return { ...order, status: "processed" };
-          case "decline":
-            return { ...order, status: "declined" };
-          case "startDelivery": {
-            const carrier = "JNE";
-            const tracking: OrderTracking = {
-              carrier,
-              trackingNumber: `${carrier}-${order.id.slice(-3)}-6281`,
-              lastUpdate: "Paket diserahkan kepada kurir",
-              estimatedDelivery: "1-2 hari kerja",
-            };
-            return { ...order, status: "inTransit", tracking };
-          }
-          case "markDelivered":
-            return {
-              ...order,
-              status: "delivered",
-              tracking: order.tracking
-                ? { ...order.tracking, lastUpdate: "Pesanan telah diterima pelanggan" }
-                : undefined,
-            };
-          case "complete":
-            return {
-              ...order,
-              status: order.paymentMethod === "Bayar di tempat" ? "finished" : "fulfilled",
-            };
-          case "confirmPayment":
-            return { ...order, status: "fulfilled" };
-        }
-      }),
-    }));
-    setNotice(ACTION_NOTICES[action]);
-  }
+  }, [orders, query]);
 
   return (
     <div>
       <h1 className="mb-4 text-xl font-semibold text-on-surface">Pesanan saya</h1>
 
-      {notice && (
-        <p
-          role="status"
-          className="mb-4 rounded-2xl border border-success/20 bg-success-container px-4 py-3 text-sm text-on-surface"
-        >
-          {notice}
-        </p>
+      {isLoading ? (
+        <div className="flex min-h-40 items-center justify-center gap-2 text-sm text-on-surface-muted">
+          <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+          Memuat pesanan...
+        </div>
+      ) : error ? (
+        <div className="rounded-2xl border border-danger/20 bg-danger/5 p-5">
+          <p role="alert" className="text-sm text-danger">{error}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setIsLoading(true);
+              setError("");
+              setRetry((value) => value + 1);
+            }}
+            className="mt-3 text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Coba lagi
+          </button>
+        </div>
+      ) : visibleOrders.length > 0 ? (
+        <OrdersBoard orders={visibleOrders} view="myOrders" />
+      ) : (
+        <EmptyState
+          title={query ? "Pesanan tidak ditemukan" : "Belum ada pesanan"}
+          description={
+            query
+              ? "Coba kata kunci lain untuk mencari pesanan."
+              : "Pesanan yang kamu buat akan muncul di sini."
+          }
+          actionLabel={query ? "Hapus pencarian" : "Buat pesanan"}
+          onAction={() => {
+            if (query) setQuery("");
+            else router.push("/orders/new-order/event-type");
+          }}
+        />
       )}
 
-      <section
-        id="orders-panel"
-        aria-label="Daftar pesanan saya"
-        className="space-y-4"
-      >
-        {visibleOrders.length > 0 ? (
-          <OrdersBoard orders={visibleOrders} view={activeView} onAction={handleOrderAction} />
-        ) : (
-          <EmptyState
-            title="Pesanan tidak ditemukan"
-            description="Coba kata kunci lain untuk mencari pesanan."
-            actionLabel="Hapus pencarian"
-            onAction={() => setQuery("")}
-          />
-        )}
-
-        <p className="text-xs text-on-surface-muted">
-          Perubahan status dan pelacakan pada halaman ini merupakan simulasi.
-        </p>
-      </section>
-
-      <CreateFab label="Order"/>
+      <CreateFab label="Order" />
     </div>
   );
 }

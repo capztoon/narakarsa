@@ -1,15 +1,17 @@
-import { InputHTMLAttributes } from "react";
+import { InputHTMLAttributes, MouseEventHandler } from "react";
 import { cn } from "@/lib/utils";
 
 interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   label?: string;
+  onWrapperClick?: MouseEventHandler<HTMLLabelElement>;
 }
 
-export function Checkbox({ label, className, id, ...props }: CheckboxProps) {
+export function Checkbox({ label, className, id, onWrapperClick, ...props }: CheckboxProps) {
   return (
     <label
       htmlFor={id}
       className={cn("inline-flex cursor-pointer items-center gap-3 select-none", className)}
+      onClick={onWrapperClick}
     >
       <input
         id={id}

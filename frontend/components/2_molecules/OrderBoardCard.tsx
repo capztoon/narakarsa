@@ -80,9 +80,9 @@ export function OrderBoardCard({
 }: {
   order: BoardOrder;
   view: OrderView;
-  onAction: (orderId: string, action: OrderAction) => void;
+  onAction?: (orderId: string, action: OrderAction) => void;
 }) {
-  const actions = getActions(order, view);
+  const actions = onAction ? getActions(order, view) : [];
   const partyLabel = view === "customerOrders" ? "Pelanggan" : "Penyedia";
 
   return (
@@ -159,7 +159,7 @@ export function OrderBoardCard({
                 size="sm"
                 variant={variant}
                 className="flex-1"
-                onClick={() => onAction(order.id, action)}
+                onClick={() => onAction?.(order.id, action)}
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 {label}

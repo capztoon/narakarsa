@@ -6,7 +6,9 @@ function isAuthUser(value: unknown): value is AuthUser {
   return (
     typeof user.id === "string" &&
     typeof user.name === "string" &&
-    typeof user.email === "string"
+    typeof user.email === "string" &&
+    (typeof user.username === "string" || user.username === null) &&
+    (user.role === "CUSTOMER" || user.role === "VENDOR")
   );
 }
 

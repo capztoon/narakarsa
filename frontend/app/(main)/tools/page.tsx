@@ -20,7 +20,7 @@ export default function Page({
   return (
     <Suspense
       fallback={
-        <p className="py-6 text-sm text-on-surface-muted" role="status">
+        <p className="py-6 text-center text-sm text-on-surface-muted" role="status">
           Memuat daftar tools...
         </p>
       }

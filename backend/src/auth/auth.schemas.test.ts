@@ -1,59 +1,100 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { loginSchema, registerSchema } from "./auth.schemas";
+import {
+  registerProfileSchema,
+  vendorRegisterProfileSchema,
+} from "./auth.schemas";
 
-describe("authentication input schemas", () => {
-  it("normalizes the email address during registration", () => {
-    const result = registerSchema.safeParse({
-      name: " Ada ",
-      email: " ADA@EXAMPLE.COM ",
-      phoneNumber: "+62 812-3456-7890",
-      password: "correct horse battery",
-    });
+const customerProfile = {
+  authUserId: "3a2f9bf8-4c0f-4d94-9f63-2ed51dd93900",
+  name: " Ada Lovelace ",
+  username: "Ada_Art",
+  gender: "FEMALE",
+  birthDate: "1990-12-10",
+  phoneNumber: "+6281234567890",
+  address: {
+    fullAddress: "Jl. Contoh No. 10",
+    city: "Bandung",
+    postalCode: "40123",
+  },
+  email: " ADA@EXAMPLE.COM ",
+};
+
+const vendorProfile = {
+  authUserId: "3a2f9bf8-4c0f-4d94-9f63-2ed51dd93900",
+  name: "Ada Lovelace",
+  username: "ada_events",
+  phoneNumber: "+6281234567890",
+  email: "ada@example.com",
+  businessName: "Ada Event Studio",
+  category: "Wedding organizer",
+  businessPhone: "+6281234567891",
+  businessEmail: " HALO@ADAEVENTS.ID ",
+  businessAddress: "Jl. Contoh No. 10",
+  businessCity: "Bandung",
+};
+
+describe("Neon-linked profile schemas", () => {
+  it("normalizes customer identity fields and parses birth date", () => {
+    const result = registerProfileSchema.safeParse(customerProfile);
 
     assert.equal(result.success, true);
     if (result.success) {
-      assert.equal(result.data.name, "Ada");
+      assert.equal(result.data.name, "Ada Lovelace");
       assert.equal(result.data.email, "ada@example.com");
+      assert.equal(result.data.username, "ada_art");
+      assert.equal(result.data.birthDate.toISOString(), "1990-12-10T00:00:00.000Z");
     }
   });
 
-  it("rejects passwords that exceed bcrypt's byte limit", () => {
-    const result = registerSchema.safeParse({
-      name: "Ada",
-      email: "ada@example.com",
-      phoneNumber: "081234567890",
-      password: "é".repeat(37),
+  it("requires a Neon identity and the customer's domicile fields", () => {
+    const missingIdentity = registerProfileSchema.safeParse({
+      ...customerProfile,
+      authUserId: "",
     });
+    const { address: _address, ...missingAddress } = customerProfile;
+    const missingProfile = registerProfileSchema.safeParse(missingAddress);
 
-    it("requires a phone number for registration", () => {
-      const result = registerSchema.safeParse({
-        name: "Ada",
-        email: "ada@example.com",
-        password: "correct horse battery",
-      });
+    assert.equal(missingIdentity.success, false);
+    assert.equal(missingProfile.success, false);
+  });
 
-      assert.equal(result.success, false);
+  it("rejects a username that is the user's real name", () => {
+    const result = registerProfileSchema.safeParse({
+      ...customerProfile,
+      username: "ada.lovelace",
     });
 
     assert.equal(result.success, false);
   });
 
-  it("requires a non-empty password for login", () => {
-    const result = loginSchema.safeParse({
-      email: "ada@example.com",
-      password: "",
+  it("requires latitude and longitude together and validates their ranges", () => {
+    const incompleteCoordinates = registerProfileSchema.safeParse({
+      ...customerProfile,
+      address: { ...customerProfile.address, latitude: -6 },
+    });
+    const invalidLatitude = registerProfileSchema.safeParse({
+      ...customerProfile,
+      address: {
+        ...customerProfile.address,
+        latitude: -91,
+        longitude: 106,
+      },
     });
 
-    assert.equal(result.success, false);
+    assert.equal(incompleteCoordinates.success, false);
+    assert.equal(invalidLatitude.success, false);
   });
 
-  it("rejects login passwords that exceed bcrypt's byte limit", () => {
-    const result = loginSchema.safeParse({
-      email: "ada@example.com",
-      password: "é".repeat(37),
+  it("normalizes vendor contact emails and rejects invalid websites", () => {
+    const valid = vendorRegisterProfileSchema.safeParse(vendorProfile);
+    const invalidWebsite = vendorRegisterProfileSchema.safeParse({
+      ...vendorProfile,
+      websiteUrl: "not a url",
     });
 
-    assert.equal(result.success, false);
+    assert.equal(valid.success, true);
+    if (valid.success) assert.equal(valid.data.businessEmail, "halo@adaevents.id");
+    assert.equal(invalidWebsite.success, false);
   });
 });

@@ -7,12 +7,14 @@ interface SearchBarProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  autoFocus?: boolean;
 }
 
 export function SearchBar({
   value,
   onChange,
   placeholder = "Cari di Narakarsa...",
+  autoFocus = false,
 }: SearchBarProps) {
   return (
     <div className="relative mx-auto w-full max-w-2xl">
@@ -22,6 +24,7 @@ export function SearchBar({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
+        autoFocus={autoFocus}
         leftIcon={<Search className="h-4 w-4" />}
         className="pr-10"
       />

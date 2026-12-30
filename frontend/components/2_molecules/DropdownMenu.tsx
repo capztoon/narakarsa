@@ -11,7 +11,13 @@ export interface MenuItem {
   danger?: boolean;
 }
 
-export function DropdownMenu({ items }: { items: MenuItem[] }) {
+export function DropdownMenu({
+  items,
+  triggerIcon,
+}: {
+  items: MenuItem[];
+  triggerIcon?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -31,7 +37,7 @@ export function DropdownMenu({ items }: { items: MenuItem[] }) {
         aria-label="Opsi lainnya"
         className="rounded-full p-1.5 text-on-surface-muted transition hover:bg-surface-high"
       >
-        <MoreVertical className="h-4 w-4" />
+        {triggerIcon ?? <MoreVertical className="h-4 w-4" />}
       </button>
 
       {open && (

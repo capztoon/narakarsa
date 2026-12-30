@@ -46,11 +46,13 @@ export function Navbar({ userName, username, avatarUrl }: NavbarProps) {
   if (!sessionUser) return <WelcomeNavbar />;
 
   const isActivityPage = pathname === "/notification" || pathname === "/inbox";
+  const isOrderFlowPage = pathname.startsWith("/orders/new-order/");
   const isConnectionsPage = pathname === "/followers" || pathname === "/following";
   const pageHeader =
     subPageHeader?.pathname === pathname ? subPageHeader : null;
   const isPostDetailPage = pathname === "/posts" && pageHeader !== null;
-  const isSubPageHeader = isActivityPage || isConnectionsPage || isPostDetailPage;
+  const isSubPageHeader =
+    isActivityPage || isConnectionsPage || isPostDetailPage || (isOrderFlowPage && pageHeader !== null);
   const isProfilePage = pathname.startsWith("/@") || pathname.startsWith("/%40");
   const activityTitle = pathname === "/inbox" ? "Kotak masuk" : "Notifikasi";
   const defaultPageSubtitle = isConnectionsPage
@@ -64,7 +66,7 @@ export function Navbar({ userName, username, avatarUrl }: NavbarProps) {
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pathname !== "/" && !isConnectionsPage) router.push("/");
+    if (pathname !== "/" && !isConnectionsPage && !isOrderFlowPage) router.push("/");
   }
 
   return (
@@ -223,7 +225,11 @@ export function Navbar({ userName, username, avatarUrl }: NavbarProps) {
               <SearchBar
                 value={query}
                 onChange={setQuery}
-                placeholder="Cari pesanan, kategori, postingan, atau tools..."
+                placeholder={
+                  isOrderFlowPage
+                    ? "Cari vendor berdasarkan nama atau kategori..."
+                    : "Cari pesanan, kategori, postingan, atau tools..."
+                }
                 autoFocus
               />
             </form>
@@ -233,9 +239,9 @@ export function Navbar({ userName, username, avatarUrl }: NavbarProps) {
 
       {!isSubPageHeader && (
       <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-outline bg-surface/95 py-2 backdrop-blur lg:hidden">
-        {[...NAV_ITEMS, { name: "Profile", href: `/@${activeUsername}`, icon: User }].map(
+        {[...NAV_ITEMS, { name: "You", href: `/@${activeUsername}`, icon: User }].map(
           ({ name, href, icon: Icon }) => {
-            const isActive = name === "Profile" ? isProfilePage : pathname === href;
+            const isActive = name === "You" ? isProfilePage : pathname === href;
             return (
               <Link
                 key={name}

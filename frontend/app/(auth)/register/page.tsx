@@ -1,5 +1,5 @@
-import AuthForm from "@/components/5_pages/AuthFormPage";
+import RegistrationFormPage from "@/components/5_pages/RegistrationFormPage";
 
 export default function RegisterPage() {
-  return <AuthForm mode="register" />;
+  return <RegistrationFormPage kind="customer" />;
 }

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { SessionProvider } from "@/components/4_templates/SessionContext";
+import { SnackbarProvider } from "@/components/4_templates/SnackbarContext";
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -17,8 +18,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "NARAKARSA",
-  description: "Ada acara? NARAKARSA aja!",
+  title: "Narakarsa",
+  description: "Ada acara? Narakarsa aja!",
 };
 
 export default function RootLayout({
@@ -38,7 +39,9 @@ export default function RootLayout({
       )}
     >
       <body className="min-h-full flex flex-col">
-        <SessionProvider>{children}</SessionProvider>
+        <SnackbarProvider>
+          <SessionProvider>{children}</SessionProvider>
+        </SnackbarProvider>
       </body>
     </html>
   );

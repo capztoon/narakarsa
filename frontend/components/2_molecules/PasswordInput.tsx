@@ -1,19 +1,21 @@
 "use client";
 
-import { InputHTMLAttributes, useState } from "react";
+import { InputHTMLAttributes, useState, type ReactNode } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/1_atoms";
 
 interface PasswordInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   label?: string;
-  helperText?: string;
+  helperText?: ReactNode;
   error?: string;
+  feedback?: ReactNode;
 }
 
 export function PasswordInput({
   label = "Password",
   helperText,
   error,
+  feedback,
   className,
   ...props
 }: PasswordInputProps) {
@@ -21,24 +23,30 @@ export function PasswordInput({
 
   return (
     <div className="space-y-1.5">
-      <div className="relative">
-        <Input
-          label={label}
-          type={visible ? "text" : "password"}
-          error={error}
-          className={className ? `pr-12 ${className}` : "pr-12"}
-          {...props}
-        />
-        <button
-          type="button"
-          onClick={() => setVisible((v) => !v)}
-          aria-label={visible ? "Sembunyikan password" : "Tampilkan password"}
-          className="absolute right-1 bottom-1.5 flex h-9 w-10 items-center justify-center rounded-lg text-on-surface-muted transition hover:text-on-surface"
-        >
-          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </div>
-      {helperText && <p className="px-1 text-xs text-on-surface-muted">{helperText}</p>}
+      <Input
+        label={label}
+        type={visible ? "text" : "password"}
+        error={error}
+        feedback={feedback}
+        trailingAction={
+          <button
+            type="button"
+            onClick={() => setVisible((current) => !current)}
+            aria-label={visible ? "Sembunyikan password" : "Tampilkan password"}
+            aria-pressed={visible}
+            className="flex h-9 w-10 items-center justify-center rounded-lg text-on-surface-muted transition hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            {visible ? (
+              <EyeOff size={18} aria-hidden="true" />
+            ) : (
+              <Eye size={18} aria-hidden="true" />
+            )}
+          </button>
+        }
+        className={`password-input-native-controls-hidden pr-12 ${className ?? ""}`}
+        {...props}
+      />
+      {helperText && <div className="px-1">{helperText}</div>}
     </div>
   );
 }

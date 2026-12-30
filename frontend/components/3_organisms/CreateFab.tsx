@@ -11,7 +11,7 @@ const CREATE_ACTIONS = [
         title: "Create an Order",
         description: "Catat order acara, tenggat, dan status pembayaran",
         icon: ShoppingBag,
-        href: "/orders/new",
+        href: "/orders/new-order/event-type",
     },
     {
         title: "Create a Post",
@@ -52,7 +52,7 @@ export function CreateFab({
         }
 
         if (label_n === "order") {
-            router.push("/orders/new");
+            router.push("/orders/new-order/event-type");
             return;
         }
 

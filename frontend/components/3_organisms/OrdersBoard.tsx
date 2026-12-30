@@ -36,7 +36,7 @@ export function OrdersBoard({
 }: {
   orders: BoardOrder[];
   view: OrderView;
-  onAction: (orderId: string, action: OrderAction) => void;
+  onAction?: (orderId: string, action: OrderAction) => void;
 }) {
   return (
     <div

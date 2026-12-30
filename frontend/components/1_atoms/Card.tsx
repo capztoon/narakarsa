@@ -1,13 +1,13 @@
-import { ReactNode } from "react";
+import { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-interface CardProps {
+interface CardProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
   variant?: "tonal" | "elevated" | "outlined";
   className?: string;
 }
 
-export function Card({ children, variant = "tonal", className }: CardProps) {
+export function Card({ children, variant = "tonal", className, ...props }: CardProps) {
   const variants = {
     tonal: "bg-surface",
     elevated: "bg-white shadow-sm",
@@ -15,7 +15,7 @@ export function Card({ children, variant = "tonal", className }: CardProps) {
   };
 
   return (
-    <div className={cn("rounded-3xl p-5", variants[variant], className)}>
+    <div {...props} className={cn("rounded-3xl p-5", variants[variant], className)}>
       {children}
     </div>
   );

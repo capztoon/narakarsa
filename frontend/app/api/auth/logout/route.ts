@@ -1,9 +1,11 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME } from "@/lib/session-cookie";
+import { neonAuth } from "@/lib/neon-auth-server";
 
 export async function POST() {
-  const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE_NAME);
+  const { error } = await neonAuth.signOut();
+  if (error) {
+    console.error("Unable to end the Neon Auth session.", error);
+    return NextResponse.json({ error: "Keluar gagal. Coba lagi." }, { status: 502 });
+  }
   return new NextResponse(null, { status: 204 });
 }

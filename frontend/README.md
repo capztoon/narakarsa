@@ -29,6 +29,12 @@ loads. The profile page's Keluar action clears the cookie.
 Registration creates the account but does not log the user in automatically;
 continue to the login page after registering.
 
+## Customer order flow
+
+The customer order flow is available at `/orders/new-order/event-type`. It proceeds through event type, vendor search (including map-based city selection), catalog, event details, and checkout. The checkout supports multiple vendors, product delivery or pickup, service appointment requests, and selecting a payment method. Order requests go through the same-origin Next.js API proxy to the backend configured by `NARAKARSA_API_URL`.
+
+Catalog-specific event fields are rendered from the `form_schema` JSON stored on each backend service. Apply the backend order workflow migration before using the order pages. Checkout records orders and pending payment selections; it does not process online payments.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

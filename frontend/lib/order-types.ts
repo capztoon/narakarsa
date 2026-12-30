@@ -33,8 +33,8 @@ export interface BoardOrder {
   location: string;
   amount: number;
   status: OrderStatus;
-  deliveryMethod: "Pengiriman kurir" | "Ambil sendiri";
-  paymentMethod: "Lunas" | "Bayar di tempat";
+  deliveryMethod: string;
+  paymentMethod: string;
   tracking?: OrderTracking;
 }
 

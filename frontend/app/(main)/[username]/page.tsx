@@ -15,7 +15,7 @@ export default function UserProfilePage({ params }: UserProfilePageProps) {
     <Suspense
       fallback={
         <p className="py-8 text-center text-sm text-on-surface-muted" role="status">
-          Memuat profil...
+          Memuat profil Anda...
         </p>
       }
     >

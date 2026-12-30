@@ -1,4 +1,4 @@
-import { ArchiveRestore, MoreHorizontal, Star, Trash2 } from "lucide-react";
+import { ArchiveRestore, Star, Trash2 } from "lucide-react";
 import { Avatar, Checkbox } from "@/components/1_atoms";
 import type { ActivityKind, ActivityRecord } from "@/lib/activity-data";
 import { cn } from "@/lib/utils";
@@ -7,36 +7,36 @@ export function ActivityItem({
   record,
   kind,
   selected,
-  menuOpen,
+  selectionEnabled,
   onToggleSelected,
   onRead,
-  onToggleMenu,
   onToggleStar,
   onToggleDeleted,
 }: {
   record: ActivityRecord;
   kind: ActivityKind;
   selected: boolean;
-  menuOpen: boolean;
+  selectionEnabled: boolean;
   onToggleSelected: () => void;
   onRead: () => void;
-  onToggleMenu: () => void;
   onToggleStar: () => void;
   onToggleDeleted: () => void;
 }) {
   return (
     <article
       className={cn(
-        "group flex min-w-0 items-center gap-2 border-b border-outline px-2 py-2.5 sm:gap-3 sm:px-3",
+        "group flex min-w-0 items-center gap-2 border-b border-outline px-3 py-2.5 sm:gap-3 sm:px-4",
         record.unread ? "bg-tonal/35" : "bg-white",
       )}
     >
-      <Checkbox
-        aria-label={`Pilih ${kind === "inbox" ? "percakapan dengan" : "notifikasi"} ${record.title}`}
-        checked={selected}
-        onChange={onToggleSelected}
-        className="shrink-0"
-      />
+      {selectionEnabled && (
+        <Checkbox
+          aria-label={`Pilih ${kind === "inbox" ? "percakapan dengan" : "notifikasi"} ${record.title}`}
+          checked={selected}
+          onChange={onToggleSelected}
+          className="ml-2 shrink-0"
+        />
+      )}
       {kind === "inbox" && <Avatar name={record.title} size="sm" />}
       <button
         type="button"
@@ -58,7 +58,7 @@ export function ActivityItem({
           {record.time}
         </time>
       </button>
-      <div className="relative flex shrink-0 items-center">
+      <div className="flex shrink-0 items-center gap-0.5">
         <button
           type="button"
           aria-label={record.starred ? `Hapus bintang ${record.title}` : `Bintangi ${record.title}`}
@@ -73,43 +73,21 @@ export function ActivityItem({
         </button>
         <button
           type="button"
-          aria-label={`Tindakan lain untuk ${record.title}`}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          onClick={onToggleMenu}
-          className="rounded-full p-2 text-on-surface-muted transition hover:bg-surface-high hover:text-on-surface"
+          aria-label={
+            record.deleted
+              ? `Pulihkan ${kind === "inbox" ? "percakapan dengan" : "notifikasi"} ${record.title}`
+              : `Hapus ${kind === "inbox" ? "percakapan dengan" : "notifikasi"} ${record.title}`
+          }
+          title={record.deleted ? "Pulihkan" : "Hapus"}
+          onClick={onToggleDeleted}
+          className="rounded-full p-2 text-on-surface-muted transition hover:bg-danger-container/50 hover:text-danger"
         >
-          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+          {record.deleted ? (
+            <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          )}
         </button>
-        {menuOpen && (
-          <div
-            role="menu"
-            className="absolute right-0 top-full z-10 min-w-44 rounded-2xl border border-outline bg-white p-1.5 shadow-lg"
-          >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={onToggleStar}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-on-surface hover:bg-surface"
-            >
-              <Star className="h-4 w-4" aria-hidden="true" />
-              {record.starred ? "Hapus dari berbintang" : "Tambahkan ke berbintang"}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={onToggleDeleted}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-on-surface hover:bg-surface"
-            >
-              {record.deleted ? (
-                <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              )}
-              {record.deleted ? "Pulihkan" : "Pindahkan ke dihapus"}
-            </button>
-          </div>
-        )}
       </div>
     </article>
   );

@@ -1,22 +1,24 @@
 import { Avatar } from "../1_atoms";
 
 interface GreetingProps {
-  name: string;
+  title: string;
+  subtitle: string;
   avatarUrl?: string | null;
-  greeting?: string;
+  showAvatar?: boolean;
 }
 
 export function Greeting({
-  name,
+  title,
+  subtitle,
   avatarUrl,
-  greeting = "Selamat Pagi",
+  showAvatar = true,
 }: GreetingProps) {
   return (
-    <div className="flex items-center gap-3">
-      <Avatar src={avatarUrl} name={name} size="md" />
-      <div className="leading-tight">
-        <p className="text-xs text-on-surface-muted">{greeting}</p>
-        <p className="text-sm font-semibold text-on-surface">{name}</p>
+    <div className="flex min-w-0 items-center gap-3">
+      {showAvatar && <Avatar src={avatarUrl} name={subtitle} size="md" />}
+      <div className="min-w-0 leading-tight">
+        <p className="truncate text-base font-semibold text-on-surface">{title}</p>
+        <p className="truncate text-xs text-on-surface-muted">{subtitle}</p>
       </div>
     </div>
   );
