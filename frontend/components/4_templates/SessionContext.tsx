@@ -11,6 +11,8 @@ import {
 } from "react";
 import type { AuthUser } from "@/services/auth.service";
 import { endCurrentSession, getCurrentSession } from "@/services/session.service";
+import { rememberAccount } from "@/lib/saved-accounts";
+import { useSnackbar } from "./SnackbarContext";
 
 interface SessionContextValue {
   user: AuthUser | null;
@@ -23,6 +25,7 @@ interface SessionContextValue {
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const { showSnackbar } = useSnackbar();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -52,6 +55,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (error) {
+      showSnackbar(error, { variant: "error", appearance: "transparent" });
+    }
+  }, [error, showSnackbar]);
+
+  useEffect(() => {
+    if (!user) return;
+    try {
+      rememberAccount(user);
+    } catch (storageError) {
+      showSnackbar(
+        storageError instanceof Error
+          ? storageError.message
+          : "Akun ini belum dapat disimpan di perangkat.",
+        { variant: "error", appearance: "solid" },
+      );
+    }
+  }, [showSnackbar, user]);
+
   const updateUser = useCallback((nextUser: AuthUser | null) => {
     setUser(nextUser);
     setError("");
@@ -70,14 +93,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   return (
     <SessionContext.Provider value={value}>
-      {error && (
-        <p
-          role="status"
-          className="fixed bottom-4 left-1/2 z-[100] w-[min(calc(100%-2rem),32rem)] -translate-x-1/2 rounded-2xl border border-danger/20 bg-white px-4 py-3 text-sm text-danger shadow-lg"
-        >
-          {error}
-        </p>
-      )}
       {children}
     </SessionContext.Provider>
   );

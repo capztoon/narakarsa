@@ -28,9 +28,9 @@ export function SubPageTemplate({
   }, [fallbackHref, pathname, setSubPageHeader, subtitle, title]);
 
   return (
-    <div className="mx-auto w-full max-w-4xl py-6">
+    <>
       {rightAction && <div className="mb-3 flex justify-end">{rightAction}</div>}
-        {children}
-    </div>
+      {children}
+    </>
   );
 }

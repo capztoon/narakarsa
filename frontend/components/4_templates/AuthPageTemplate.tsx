@@ -1,85 +1,76 @@
 import Link from "next/link";
-import { ReactNode } from "react";
-import { CalendarDays, Check, LockKeyhole, Sparkles } from "lucide-react";
+import type { ReactNode } from "react";
+import { CalendarDays } from "lucide-react";
+import { ScrollArea } from "@/components/1_atoms";
+import { PageTransition } from "./PageTransition";
 
 interface AuthPageTemplateProps {
-  children: ReactNode; // Body utama (form / status sukses)
-  footer?: ReactNode;  // Footer di bawah body (link pindah halaman / forgot password)
+  children: ReactNode;
+  footer?: ReactNode;
+  size?: "default" | "wide";
 }
 
-export function AuthPageTemplate({ children, footer }: AuthPageTemplateProps) {
+export function AuthPageTemplate({
+  children,
+  footer,
+  size = "default",
+}: AuthPageTemplateProps) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f3f5f0] px-4 py-8 sm:px-6 lg:px-10">
-      <div className="grid w-full max-w-6xl overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_100px_-40px_rgba(19,60,53,0.35)] lg:min-h-[690px] lg:grid-cols-[0.94fr_1.06fr]">
-        {/* Panel Kiri (Desktop) */}
-        <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#153f37] p-10 text-white lg:flex xl:p-14">
-          <div className="absolute -right-32 -top-32 size-96 rounded-full border border-white/10" />
-          <div className="absolute -right-16 -top-16 size-64 rounded-full border border-white/10" />
-          <div className="absolute -bottom-36 -left-28 size-80 rounded-full bg-[#9bc5a1]/10 blur-2xl" />
+    <PageTransition>
+      <ScrollArea className="h-dvh bg-background">
+        <div className="relative isolate min-h-dvh overflow-hidden bg-white">
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-x-0 bottom-0 top-[42dvh] z-0 h-[58dvh] w-full"
+            viewBox="0 0 1440 600"
+            preserveAspectRatio="none"
+          >
+            <defs>
+              <linearGradient id="narakarsa-auth-wave" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#0b57d0" stopOpacity="1" />
+                <stop offset="48%" stopColor="#0b57d0" stopOpacity="0.78" />
+                <stop offset="100%" stopColor="#0b57d0" stopOpacity="0.18" />
+              </linearGradient>
+            </defs>
+            <path
+              fill="url(#narakarsa-auth-wave)"
+              d="M0 170 170 55 410 180 475 105 620 220 800 95 965 145 1110 70 1275 205 1440 55V600H0Z"
+            />
+          </svg>
 
-          <Link href="/" className="relative flex w-fit items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-[#e6b987] text-[#153f37]">
-              <CalendarDays size={22} strokeWidth={2.2} />
-            </span>
-            <span className="text-xl font-semibold tracking-tight">NARAKARSA</span>
-          </Link>
-
-          <div className="relative max-w-md">
-            <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-medium text-[#d9ead9]">
-              <Sparkles size={14} />
-              Satu tempat untuk semua acara
-            </span>
-            <h1 className="text-4xl font-semibold leading-[1.13] tracking-tight xl:text-5xl">
-              Acara hebat dimulai dari{" "}
-              <span className="font-serif italic text-[#e6b987]">rencana</span>{" "}
-              yang tepat.
-            </h1>
-            <p className="mt-5 max-w-sm text-base leading-7 text-white/65">
-              Kelola acara, peserta, dan momen penting dengan lebih mudah bersama NARAKARSA.
-            </p>
-          </div>
-
-          <div className="relative rounded-2xl border border-white/15 bg-white/[0.08] p-5 backdrop-blur-sm">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-[#e6b987]/15 text-[#e6b987]">
-                <LockKeyhole size={19} />
+          <header className="relative z-10 mx-auto flex w-full max-w-7xl px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+            <Link href="/" className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span className="flex size-9 items-center justify-center rounded-full bg-tonal text-on-tonal">
+                <CalendarDays size={19} aria-hidden="true" />
               </span>
-              <div>
-                <p className="text-sm font-medium">Akses yang aman</p>
-                <p className="mt-0.5 text-xs text-white/55">
-                  Autentikasi akun melalui server NARAKARSA
-                </p>
-              </div>
-              <Check className="ml-auto text-[#b8d7af]" size={19} />
-            </div>
-          </div>
-        </aside>
-
-        {/* Panel Kanan (Body + Footer) */}
-        <section className="flex flex-col justify-center px-6 py-10 sm:px-12 lg:px-14 xl:px-20">
-          <div className="mx-auto w-full max-w-md">
-            {/* Logo Mobile */}
-            <Link href="/" className="mb-10 inline-flex items-center gap-2 lg:hidden">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-[#153f37] text-[#e6b987]">
-                <CalendarDays size={19} />
-              </span>
-              <span className="text-lg font-semibold tracking-tight text-[#183d35]">
-                NARAKARSA
+              <span>
+                <span className="block text-base font-semibold tracking-tight text-on-surface">
+                  Narakarsa
+                </span>
+                <span className="block text-xs text-on-surface-muted">
+                  Ada acara? Narakarsa aja!
+                </span>
               </span>
             </Link>
+          </header>
 
-            {/* Body */}
-            <div>{children}</div>
+          <main className="relative z-10 mx-auto flex min-h-[calc(100dvh-5rem)] w-full max-w-7xl items-center justify-center px-4 py-8 sm:min-h-[calc(100dvh-6rem)] sm:px-6">
+            <section
+              className={`w-full rounded-3xl border border-outline bg-white p-6 shadow-xl sm:p-8 ${
+                size === "wide" ? "max-w-2xl" : "max-w-md"
+              }`}
+            >
+              <div>{children}</div>
 
-            {/* Footer */}
-            {footer && (
-              <footer className="mt-7 text-center text-sm text-[#7b8780]">
-                {footer}
-              </footer>
-            )}
-          </div>
-        </section>
-      </div>
-    </main>
+              {footer && (
+                <footer className="mt-6 text-center text-sm text-on-surface-muted">
+                  {footer}
+                </footer>
+              )}
+            </section>
+          </main>
+        </div>
+      </ScrollArea>
+    </PageTransition>
   );
 }
