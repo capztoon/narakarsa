@@ -28,7 +28,10 @@ export function ScrollArea({
     >
       <ScrollAreaPrimitive.Viewport
         ref={viewportRef}
-        className="h-full w-full rounded-[inherit]"
+        className={cn(
+          "h-full w-full rounded-[inherit]",
+          orientation === "vertical" && "narakarsa-scroll-area-vertical",
+        )}
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
