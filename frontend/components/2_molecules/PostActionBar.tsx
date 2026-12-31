@@ -20,6 +20,7 @@ export function PostActionBar({
   onLike,
   onDislike,
   onShare,
+  disabled = false,
 }: {
   likes: number;
   dislikes: number;
@@ -30,6 +31,7 @@ export function PostActionBar({
   onLike: () => void;
   onDislike: () => void;
   onShare: () => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="mt-3 flex w-full items-center gap-1 border-t border-outline pt-2">
@@ -39,6 +41,7 @@ export function PostActionBar({
         variant={isLiked ? "tonal" : "text"}
         aria-label={isLiked ? "Batalkan suka" : "Sukai postingan"}
         aria-pressed={isLiked}
+        disabled={disabled}
         onClick={onLike}
         className={cn("h-9 px-2 text-on-surface-muted", isLiked && "text-primary")}
       >
@@ -51,6 +54,7 @@ export function PostActionBar({
         variant={isDisliked ? "tonal" : "text"}
         aria-label={isDisliked ? "Batalkan tidak suka" : "Tidak suka postingan"}
         aria-pressed={isDisliked}
+        disabled={disabled}
         onClick={onDislike}
         className={cn("h-9 px-2 text-on-surface-muted", isDisliked && "text-primary")}
       >
