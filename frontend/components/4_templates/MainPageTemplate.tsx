@@ -31,7 +31,7 @@ export function MainPageTemplate({ children }: MainPageTemplateProps) {
         <div
           aria-busy={isLoading}
           aria-hidden={isHidden}
-          className="min-h-full bg-white pb-24 lg:pb-12"
+          className="min-h-full w-full min-w-0 bg-white pb-24 lg:pb-12"
           style={{ visibility: isHidden ? "hidden" : "visible" }}
         >
           <Suspense
@@ -47,7 +47,7 @@ export function MainPageTemplate({ children }: MainPageTemplateProps) {
             />
           </Suspense>
 
-          <main className="mx-auto box-border min-w-0 w-screen max-w-[100vw] overflow-hidden px-4 py-4 lg:w-full lg:max-w-7xl">
+          <main className="mx-auto box-border min-w-0 w-full max-w-full overflow-hidden px-4 py-4 lg:max-w-7xl">
             <Suspense fallback={children}>
               <PageTransition>{children}</PageTransition>
             </Suspense>
