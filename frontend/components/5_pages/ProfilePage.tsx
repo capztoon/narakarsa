@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { UserRound } from "lucide-react";
+import { Pencil, UserRound } from "lucide-react";
 import { Avatar, Button, Card, Spinner } from "@/components/1_atoms";
 import { EmptyState } from "@/components/2_molecules";
 import { AccountSwitcherDrawer } from "@/components/3_organisms/AccountSwitcherDrawer";
@@ -319,6 +320,9 @@ export function ProfilePage({ username }: { username: string }) {
             key={profile.username}
             profile={businessProfile}
             onBack={() => router.back()}
+            onEditProfile={
+              profile.isOwner && user ? () => router.push("/you/edit") : undefined
+            }
             onManageAccount={
               profile.isOwner && user ? () => setIsAccountDrawerOpen(true) : undefined
             }
@@ -356,22 +360,31 @@ export function ProfilePage({ username }: { username: string }) {
           </p>
         </div>
         {profile.isOwner && user && (
-          <Button
-            type="button"
-            variant="outlined"
-            size="sm"
-            onClick={() => setIsAccountDrawerOpen(true)}
-            aria-label="Kelola akun"
-          >
-            Akun
-          </Button>
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+            <Link
+              href="/you/edit"
+              className="inline-flex h-8 items-center justify-center gap-2 rounded-full bg-primary px-4 text-xs font-medium text-white transition hover:bg-primary-hover"
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+              Edit profil
+            </Link>
+            <Button
+              type="button"
+              variant="outlined"
+              size="sm"
+              onClick={() => setIsAccountDrawerOpen(true)}
+              aria-label="Kelola akun"
+            >
+              Akun
+            </Button>
+          </div>
         )}
       </Card>
 
       <nav
         role="tablist"
         aria-label="Bagian profil customer"
-        className="flex min-w-0 gap-6 overflow-x-auto border-y border-outline px-2"
+        className="flex min-w-0 gap-6 overflow-x-auto px-2"
       >
         {tabs.map((tab) => (
           <button

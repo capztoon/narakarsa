@@ -12,7 +12,6 @@ import {
   Globe,
   Mail,
   MapPin,
-  Pencil,
   Phone,
   Repeat2,
   Share2,
@@ -78,15 +77,15 @@ const EXPLORE_FILTERS: ExploreFilter[] = ["Semua", "Populer", "Terdekat"];
 export function ProfileBusinessHub({
   profile,
   onBack,
+  onEditProfile,
   onManageAccount,
 }: {
   profile: ProfileData;
   onBack: () => void;
+  onEditProfile?: () => void;
   onManageAccount?: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<BusinessTab>("catalog");
-  const [isEditing, setIsEditing] = useState(false);
-  const [bio, setBio] = useState(profile.bio);
   const [availability, setAvailability] = useState<BusinessAvailability>(
     profile.isOpen ? "open" : "closed",
   );
@@ -237,42 +236,6 @@ export function ProfileBusinessHub({
     } catch (error) {
       showSnackbar(
         error instanceof Error ? error.message : "Status bisnis belum dapat diperbarui.",
-        { variant: "error", appearance: "solid" },
-      );
-    }
-  }
-
-  async function saveProfileDescription() {
-    try {
-      const response = await fetch(
-        `/api/public-profiles/${encodeURIComponent(profile.username)}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ bio }),
-          cache: "no-store",
-        },
-      );
-      const body: unknown = await response.json().catch(() => undefined);
-      if (!response.ok) {
-        const message =
-          body && typeof body === "object" && "error" in body && typeof body.error === "string"
-            ? body.error
-            : "Deskripsi bisnis belum dapat disimpan.";
-        throw new Error(message);
-      }
-      if (!body || typeof body !== "object" || !("bio" in body) || typeof body.bio !== "string") {
-        throw new Error("Respons deskripsi bisnis tidak sesuai.");
-      }
-      setBio(body.bio);
-      setIsEditing(false);
-      showSnackbar("Deskripsi bisnis berhasil disimpan.", {
-        variant: "success",
-        appearance: "solid",
-      });
-    } catch (error) {
-      showSnackbar(
-        error instanceof Error ? error.message : "Deskripsi bisnis belum dapat disimpan.",
         { variant: "error", appearance: "solid" },
       );
     }
@@ -469,32 +432,14 @@ export function ProfileBusinessHub({
             )}
           </div>
         }
-        actionLabel={isEditing ? "Selesai" : "Edit profil"}
-        actionIcon={
-          isEditing ? (
-            <Check className="size-4" aria-hidden="true" />
-          ) : (
-            <Pencil className="size-4" aria-hidden="true" />
-          )
-        }
-        onAction={
-          isProfileOwner
-            ? () => {
-                if (isEditing) {
-                  void saveProfileDescription();
-                } else {
-                  setIsEditing(true);
-                  setActiveTab("about");
-                }
-              }
-            : undefined
-        }
+        actionLabel="Edit profil"
+        onAction={isProfileOwner ? onEditProfile : undefined}
       />
 
       <nav
         role="tablist"
         aria-label="Bagian profil bisnis"
-        className="flex min-w-0 gap-5 overflow-x-auto border-y border-outline px-2 sm:gap-8"
+        className="flex min-w-0 gap-5 overflow-x-auto px-2 sm:gap-8"
       >
         {BUSINESS_TABS.map(({ id, label }) => (
           <button
@@ -705,18 +650,9 @@ export function ProfileBusinessHub({
             <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
               <Card variant="outlined" className="min-w-0 p-4 sm:p-5">
                 <h2 className="mb-3 text-sm font-semibold text-on-surface">Tentang bisnis</h2>
-                {isEditing ? (
-                  <textarea
-                    aria-label="Deskripsi bisnis"
-                    value={bio}
-                    onChange={(event) => setBio(event.target.value)}
-                    className="min-h-28 w-full min-w-0 resize-y rounded-xl border border-outline bg-white p-3 text-sm leading-relaxed text-on-surface focus:border-primary focus:outline-none"
-                  />
-                ) : (
-                  <p className="break-words text-sm leading-relaxed text-on-surface-muted">
-                    {bio}
-                  </p>
-                )}
+                <p className="break-words text-sm leading-relaxed text-on-surface-muted">
+                  {profile.bio}
+                </p>
               </Card>
 
               <Card variant="outlined" className="min-w-0 space-y-4 p-4 sm:p-5">

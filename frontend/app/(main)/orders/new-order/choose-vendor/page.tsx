@@ -96,6 +96,7 @@ export default function ChooseVendorPage() {
             type="button"
             variant="outlined"
             size="sm"
+            className="w-full sm:w-auto"
             onClick={() => setIsMapOpen(true)}
           >
             <MapPinned size={16} aria-hidden="true" />
@@ -134,7 +135,7 @@ export default function ChooseVendorPage() {
             {vendors.map((vendor) => (
               <article
                 key={vendor.id}
-                className="flex flex-col rounded-3xl border border-outline bg-white p-4 transition hover:border-primary/40"
+                className="flex min-w-0 flex-col rounded-3xl border border-outline bg-white p-4 transition hover:border-primary/40"
               >
                 <div className="flex items-center gap-3">
                   <Avatar src={vendor.logoUrl} name={vendor.name} size="lg" />
@@ -150,14 +151,14 @@ export default function ChooseVendorPage() {
                     {vendor.rating}
                   </span>
                 </div>
-                <p className="mt-4 line-clamp-2 min-h-10 text-sm text-on-surface-muted">
+                <p className="mt-4 line-clamp-2 min-h-10 break-words text-sm text-on-surface-muted">
                   {vendor.description || vendor.address || "Lihat katalog layanan vendor ini."}
                 </p>
-                <div className="mt-4 flex items-center justify-between gap-3">
-                  <span className="text-xs text-on-surface-muted">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <span className="min-w-0 text-xs text-on-surface-muted">
                     {vendor.catalogCount} katalog tersedia
                   </span>
-                  <Button type="button" size="sm" onClick={() => chooseVendor(vendor)}>
+                  <Button type="button" size="sm" className="ml-auto shrink-0" onClick={() => chooseVendor(vendor)}>
                     Pilih vendor
                   </Button>
                 </div>

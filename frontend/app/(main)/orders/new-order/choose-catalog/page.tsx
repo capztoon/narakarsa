@@ -87,7 +87,7 @@ export default function ChooseCatalogPage() {
           {catalog.map((item) => {
             const isProduct = item.itemType === "PRODUCT";
             return (
-              <article key={item.id} className="overflow-hidden rounded-3xl border border-outline bg-white">
+              <article key={item.id} className="min-w-0 overflow-hidden rounded-3xl border border-outline bg-white">
                 {item.imageUrl ? (
                   <Avatar src={item.imageUrl} name={item.name} size="lg" className="m-4 rounded-2xl" />
                 ) : (
@@ -98,13 +98,13 @@ export default function ChooseCatalogPage() {
                 <div className="space-y-3 px-4 pb-4">
                   <div>
                     <p className="text-xs font-medium text-primary">{item.category}</p>
-                    <h2 className="mt-1 font-semibold text-on-surface">{item.name}</h2>
-                    <p className="mt-1 min-h-10 text-sm text-on-surface-muted">
+                    <h2 className="mt-1 break-words font-semibold text-on-surface">{item.name}</h2>
+                    <p className="mt-1 min-h-10 break-words text-sm text-on-surface-muted">
                       {item.description || (isProduct ? "Produk untuk melengkapi acaramu." : "Jasa untuk membantu acaramu.")}
                     </p>
                   </div>
-                  <div className="flex items-end justify-between gap-3">
-                    <div>
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div className="min-w-0">
                       <p className="font-semibold text-on-surface">
                         {rupiah.format(Number(item.basePrice))}
                       </p>
@@ -116,7 +116,7 @@ export default function ChooseCatalogPage() {
                             : "per paket"}
                       </p>
                     </div>
-                    <Button type="button" size="sm" onClick={() => chooseCatalog(item)}>
+                    <Button type="button" size="sm" className="ml-auto shrink-0" onClick={() => chooseCatalog(item)}>
                       Pilih <ArrowRight size={15} aria-hidden="true" />
                     </Button>
                   </div>

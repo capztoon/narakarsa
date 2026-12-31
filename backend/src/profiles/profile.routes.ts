@@ -1,9 +1,11 @@
 import { Router, type Request } from "express";
 import { errors as joseErrors } from "jose";
+import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db/prisma";
 import { verifyNeonAccessToken } from "../auth/neon-auth";
 import { createAssetReadUrl } from "../storage/s3-client";
 import { canViewCustomerInfo } from "./profile-access";
+import { profileUpdateSchema } from "./profile.schemas";
 
 export const profileRouter = Router();
 
@@ -55,7 +57,12 @@ profileRouter.patch("/:username", async (request, response) => {
   const username = getUsername(request);
   const target = await prisma.user.findFirst({
     where: { username: { equals: username, mode: "insensitive" } },
-    select: { id: true, roles: { select: { name: true } } },
+    select: {
+      id: true,
+      name: true,
+      phoneNumber: true,
+      roles: { select: { name: true } },
+    },
   });
   if (!target) {
     response.status(404).json({ error: "Profile not found" });
@@ -65,29 +72,143 @@ profileRouter.patch("/:username", async (request, response) => {
     response.status(403).json({ error: "You can only update your own profile" });
     return;
   }
-  if (
-    !request.body ||
-    typeof request.body.bio !== "string" ||
-    request.body.bio.length > 2000
-  ) {
-    response.status(400).json({ error: "Profile description is invalid" });
+  const parsed = profileUpdateSchema.safeParse(request.body);
+  if (!parsed.success) {
+    response.status(400).json({
+      error: "Data profil tidak valid",
+      details: parsed.error.issues.map((issue) => ({
+        field: issue.path.join("."),
+        message: issue.message,
+      })),
+    });
     return;
   }
 
-  const bio = request.body.bio.trim();
-  await prisma.$transaction(async (transaction) => {
-    await transaction.user.update({
-      where: { id: viewer.id },
-      data: { bio },
+  const update = parsed.data;
+  if (update.customer && target.roles.name !== "CUSTOMER") {
+    response.status(400).json({ error: "Data customer tidak sesuai dengan tipe akun" });
+    return;
+  }
+  if (update.business && target.roles.name !== "VENDOR") {
+    response.status(400).json({ error: "Data bisnis hanya tersedia untuk akun vendor" });
+    return;
+  }
+
+  if (update.username) {
+    const existingUsername = await prisma.user.findFirst({
+      where: {
+        username: { equals: update.username, mode: "insensitive" },
+        id: { not: viewer.id },
+      },
+      select: { id: true },
     });
-    if (target.roles.name === "VENDOR") {
-      await transaction.vendors.updateMany({
-        where: { owner_user_id: viewer.id },
-        data: { description: bio },
-      });
+    if (existingUsername) {
+      response.status(409).json({ error: "Username sudah digunakan" });
+      return;
     }
+  }
+
+  if (update.business) {
+    const application = await prisma.vendor_applications.findUnique({
+      where: { owner_user_id: viewer.id },
+      select: { id: true },
+    });
+    if (!application) {
+      response.status(404).json({ error: "Data bisnis tidak ditemukan" });
+      return;
+    }
+  }
+
+  try {
+    await prisma.$transaction(async (transaction) => {
+      const userData: Prisma.UserUpdateInput = {};
+      if (update.name !== undefined) userData.name = update.name;
+      if (update.username !== undefined) userData.username = update.username;
+      if (update.phoneNumber !== undefined) userData.phoneNumber = update.phoneNumber;
+      if (update.bio !== undefined) userData.bio = update.bio || null;
+      if (update.customer) {
+        userData.gender = update.customer.gender;
+        userData.birthDate = update.customer.birthDate
+          ? new Date(`${update.customer.birthDate}T00:00:00.000Z`)
+          : null;
+      }
+      await transaction.user.update({
+        where: { id: viewer.id },
+        data: userData,
+      });
+
+      if (update.customer) {
+        const primaryAddress = await transaction.user_addresses.findFirst({
+          where: { user_id: viewer.id, is_primary: true },
+          select: { id: true },
+        });
+        const addressData = {
+          recipient_name: update.name ?? target.name,
+          phone_number: update.phoneNumber ?? target.phoneNumber,
+          full_address: update.customer.fullAddress,
+          city: update.customer.city,
+        };
+        if (primaryAddress) {
+          await transaction.user_addresses.update({
+            where: { id: primaryAddress.id },
+            data: addressData,
+          });
+        } else {
+          await transaction.user_addresses.create({
+            data: { ...addressData, user_id: viewer.id, is_primary: true },
+          });
+        }
+      }
+
+      if (update.business) {
+        const business = update.business;
+        await transaction.vendor_applications.update({
+          where: { owner_user_id: viewer.id },
+          data: {
+            business_name: business.businessName,
+            category: business.category,
+            business_phone: business.businessPhone,
+            business_email: business.businessEmail,
+            full_address: business.fullAddress,
+            city: business.city,
+            postal_code: business.postalCode || null,
+            website_url: business.websiteUrl || null,
+            ...(update.bio !== undefined ? { description: update.bio || null } : {}),
+          },
+        });
+        await transaction.vendors.updateMany({
+          where: { owner_user_id: viewer.id },
+          data: {
+            business_name: business.businessName,
+            ...(update.bio !== undefined ? { description: update.bio || null } : {}),
+          },
+        });
+      } else if (update.bio !== undefined && target.roles.name === "VENDOR") {
+        await transaction.vendor_applications.updateMany({
+          where: { owner_user_id: viewer.id },
+          data: { description: update.bio || null },
+        });
+        await transaction.vendors.updateMany({
+          where: { owner_user_id: viewer.id },
+          data: { description: update.bio || null },
+        });
+      }
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      response.status(409).json({ error: "Username sudah digunakan" });
+      return;
+    }
+    throw error;
+  }
+
+  response.json({
+    name: update.name ?? target.name,
+    username: update.username ?? username,
   });
-  response.json({ bio });
 });
 
 profileRouter.patch("/:username/availability", async (request, response) => {
@@ -160,8 +281,10 @@ profileRouter.get("/:username", async (request, response) => {
           category: true,
           business_email: true,
           business_phone: true,
+          full_address: true,
           website_url: true,
           city: true,
+          postal_code: true,
           description: true,
           status: true,
         },
@@ -260,6 +383,19 @@ profileRouter.get("/:username", async (request, response) => {
       avatarUrl: await resolveAvatarUrl(target.avatar_url, target.id),
       isOwner,
       canViewInfo,
+      ownerInfo: isOwner
+        ? {
+            phoneNumber: target.phoneNumber,
+            city: primaryAddress?.city ?? target.vendor_application?.city ?? null,
+            fullAddress:
+              primaryAddress?.full_address ??
+              target.vendor_application?.full_address ??
+              null,
+            postalCode: target.vendor_application?.postal_code ?? null,
+            gender: target.gender,
+            birthDate: target.birthDate?.toISOString().slice(0, 10) ?? null,
+          }
+        : null,
       info: canViewInfo
         ? {
             phoneNumber: target.phoneNumber,
@@ -283,15 +419,23 @@ profileRouter.get("/:username", async (request, response) => {
             category: target.vendor_application?.category ?? "Vendor",
             city: target.vendor_application?.city ?? null,
             businessEmail:
+              isOwner ||
               vendor?.is_verified === true ||
               target.vendor_application?.status === "APPROVED"
                 ? target.vendor_application?.business_email ?? null
                 : null,
             businessPhone:
+              isOwner ||
               vendor?.is_verified === true ||
               target.vendor_application?.status === "APPROVED"
                 ? target.vendor_application?.business_phone ?? null
                 : null,
+            businessAddress: isOwner
+              ? target.vendor_application?.full_address ?? null
+              : null,
+            postalCode: isOwner
+              ? target.vendor_application?.postal_code ?? null
+              : null,
             description:
               vendor?.description ?? target.vendor_application?.description ?? target.bio,
             isVerified: vendor?.is_verified ?? false,

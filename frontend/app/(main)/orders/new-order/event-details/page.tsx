@@ -79,7 +79,7 @@ export default function EventDetailsPage() {
     >
       <form
         onSubmit={handleContinue}
-        className="space-y-5 rounded-3xl border border-outline bg-white p-5 sm:p-7"
+        className="min-w-0 space-y-5 rounded-3xl border border-outline bg-white p-4 sm:p-7"
       >
         <div>
           <h2 className="font-semibold text-on-surface">Informasi acara</h2>
@@ -104,8 +104,8 @@ export default function EventDetailsPage() {
             }))
           }
         />
-        <div className="flex justify-end border-t border-outline pt-4">
-          <Button type="submit">
+        <div className="border-t border-outline pt-4">
+          <Button type="submit" className="w-full sm:ml-auto sm:w-auto">
             Lanjut ke checkout
           </Button>
         </div>

@@ -344,8 +344,8 @@ export function AddressMapPicker({
         aria-labelledby="address-map-title"
         className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
       >
-        <header className="flex items-start justify-between gap-4 border-b border-outline px-5 py-4 sm:px-6">
-          <div>
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-outline px-4 py-4 sm:px-6">
+          <div className="min-w-0">
             <h2 id="address-map-title" className="text-lg font-semibold text-on-surface">
               Pilih area di peta
             </h2>
@@ -363,7 +363,7 @@ export function AddressMapPicker({
           </button>
         </header>
 
-        <div className="space-y-3 overflow-y-auto p-4 sm:p-6">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-6">
           <form onSubmit={handleSearch} className="flex gap-2">
             <label className="relative min-w-0 flex-1">
               <span className="sr-only">Cari alamat atau kota di Indonesia</span>
@@ -415,7 +415,7 @@ export function AddressMapPicker({
               ref={mapElementRef}
               role="application"
               aria-label="Peta OpenStreetMap untuk memilih lokasi"
-              className="address-map h-[min(54dvh,34rem)] min-h-72 w-full bg-surface"
+              className="address-map h-[min(46dvh,34rem)] min-h-64 w-full bg-surface sm:h-[min(54dvh,34rem)] sm:min-h-72"
             />
             {!mapReady && !mapError && (
               <div className="absolute inset-0 flex items-center justify-center gap-2 bg-surface/90 text-sm text-on-surface-muted">
@@ -450,12 +450,13 @@ export function AddressMapPicker({
           </p>
         </div>
 
-        <footer className="flex justify-end gap-3 border-t border-outline px-5 py-4 sm:px-6">
-          <Button type="button" variant="outlined" onClick={onClose}>
+        <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-outline px-4 py-3 sm:flex-row sm:justify-end sm:gap-3 sm:px-6 sm:py-4">
+          <Button type="button" variant="outlined" className="w-full sm:w-auto" onClick={onClose}>
             Batal
           </Button>
           <Button
             type="button"
+            className="w-full sm:w-auto"
             disabled={!selection || isResolvingAddress}
             onClick={() => {
               if (selection) onSelect(selection);

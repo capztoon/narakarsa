@@ -44,7 +44,6 @@ export function MainPageTemplate({ children }: MainPageTemplateProps) {
           >
             <Navbar
               userName={user?.name ?? "Sahabat Narakarsa"}
-              username={user?.username ?? "sahabat"}
             />
           </Suspense>
 

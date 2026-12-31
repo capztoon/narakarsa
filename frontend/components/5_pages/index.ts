@@ -5,3 +5,5 @@ export { PostDetailView } from "./PostDetailView";
 export { ToolsPage } from "./ToolsPage";
 export { ActivityPage } from "./ActivityPage";
 export { ProfilePage } from "./ProfilePage";
+export { ProfileEditorPage } from "./ProfileEditorPage";
+export { YouPage } from "./YouPage";

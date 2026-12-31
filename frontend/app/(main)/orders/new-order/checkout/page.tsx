@@ -168,21 +168,21 @@ export default function CheckoutPage() {
                 key={order.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface p-4 text-sm"
               >
-                <span>
-                  <span className="block font-medium text-on-surface">{order.catalogName}</span>
-                  <span className="text-xs text-on-surface-muted">{order.orderNumber}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-medium text-on-surface">{order.catalogName}</span>
+                  <span className="break-all text-xs text-on-surface-muted">{order.orderNumber}</span>
                 </span>
-                <span className="font-semibold text-on-surface">
+                <span className="shrink-0 font-semibold text-on-surface">
                   {rupiah.format(Number(order.totalPrice))}
                 </span>
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Button type="button" variant="outlined" onClick={() => router.push("/orders")}>
+          <div className="flex flex-col-reverse justify-center gap-3 sm:flex-row">
+            <Button type="button" variant="outlined" className="w-full sm:w-auto" onClick={() => router.push("/orders")}>
               Lihat pesanan
             </Button>
-            <Button type="button" onClick={() => router.push("/orders/new-order/event-type")}>
+            <Button type="button" className="w-full sm:w-auto" onClick={() => router.push("/orders/new-order/event-type")}>
               Buat pesanan lain
             </Button>
           </div>
@@ -198,14 +198,14 @@ export default function CheckoutPage() {
       subtitle="Atur pengiriman atau janji temu, lalu pilih metode pembayaran."
       fallbackHref="/orders"
     >
-      <form onSubmit={handleCheckout} className="space-y-5">
-        <section className="space-y-3 rounded-3xl border border-outline bg-white p-5 sm:p-6">
+      <form onSubmit={handleCheckout} className="min-w-0 space-y-5">
+        <section className="min-w-0 space-y-3 rounded-3xl border border-outline bg-white p-4 sm:p-6">
           <div>
             <h2 className="font-semibold text-on-surface">Ringkasan acara</h2>
             <p className="mt-1 text-sm text-on-surface-muted">
               {draft.eventType?.name} · {draft.eventData.eventName}
             </p>
-            <p className="text-xs text-on-surface-muted">
+            <p className="break-words text-xs text-on-surface-muted">
               {draft.eventData.eventDate} · {draft.eventData.eventLocation}
             </p>
           </div>
@@ -219,12 +219,12 @@ export default function CheckoutPage() {
             return (
               <section
                 key={item.id}
-                className="space-y-4 rounded-3xl border border-outline bg-white p-5 sm:p-6"
+                className="min-w-0 space-y-4 rounded-3xl border border-outline bg-white p-4 sm:p-6"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs text-primary">{item.vendorName}</p>
-                    <h2 className="mt-1 font-semibold text-on-surface">{item.catalog.name}</h2>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-xs text-primary">{item.vendorName}</p>
+                    <h2 className="mt-1 break-words font-semibold text-on-surface">{item.catalog.name}</h2>
                     <p className="mt-1 text-sm text-on-surface-muted">
                       {rupiah.format(unitPrice)} · {isProduct ? "Produk" : "Jasa"}
                     </p>
@@ -319,6 +319,7 @@ export default function CheckoutPage() {
                       label="Waktu janji temu dengan vendor"
                       type="datetime-local"
                       required
+                      className="min-w-0"
                       value={
                         fulfillment?.mode === "APPOINTMENT"
                           ? localDateTimeValue(fulfillment.appointmentAt)
@@ -353,6 +354,7 @@ export default function CheckoutPage() {
         <Button
           type="button"
           variant="outlined"
+          className="w-full sm:w-auto"
           onClick={() => {
             setQuery("");
             setDraft((current) => ({
@@ -368,7 +370,7 @@ export default function CheckoutPage() {
           Tambah vendor lain
         </Button>
 
-        <section className="space-y-3 rounded-3xl border border-outline bg-white p-5 sm:p-6">
+        <section className="min-w-0 space-y-3 rounded-3xl border border-outline bg-white p-4 sm:p-6">
           <h2 className="font-semibold text-on-surface">Metode pembayaran</h2>
           {paymentMethods.length === 0 ? (
             <p className="text-sm text-on-surface-muted">
@@ -390,7 +392,7 @@ export default function CheckoutPage() {
                   }
                   className="size-4 accent-primary"
                 />
-                {method.name}
+                <span className="min-w-0 break-words">{method.name}</span>
               </label>
             ))
           )}
@@ -399,13 +401,14 @@ export default function CheckoutPage() {
           </p>
         </section>
 
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-tonal p-5">
-          <div>
+        <section className="flex flex-col gap-3 rounded-3xl bg-tonal p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="min-w-0">
             <p className="text-xs text-on-tonal/80">Total sementara</p>
             <p className="mt-1 text-lg font-semibold text-on-tonal">{rupiah.format(total)}</p>
           </div>
           <Button
             type="submit"
+            className="w-full sm:w-auto"
             disabled={isSubmitting || paymentMethods.length === 0}
           >
             {isSubmitting ? (

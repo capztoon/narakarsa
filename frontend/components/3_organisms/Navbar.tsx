@@ -24,7 +24,6 @@ import { WelcomeNavbar } from "./WelcomeNavbar";
 
 interface NavbarProps {
   userName: string;
-  username: string;
   avatarUrl?: string | null;
 }
 
@@ -35,13 +34,12 @@ const NAV_ITEMS = [
   { name: "Tools", href: "/tools", icon: Wrench },
 ];
 
-export function Navbar({ userName, username, avatarUrl }: NavbarProps) {
+export function Navbar({ userName, avatarUrl }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { user: sessionUser, isLoading } = useSession();
   const { query, setQuery, subPageHeader } = useGlobalSearch();
-  const activeUsername = sessionUser?.username || username;
   if (isLoading) return null;
   if (!sessionUser) return <WelcomeNavbar />;
 
@@ -52,8 +50,16 @@ export function Navbar({ userName, username, avatarUrl }: NavbarProps) {
     subPageHeader?.pathname === pathname ? subPageHeader : null;
   const isPostDetailPage = pathname === "/posts" && pageHeader !== null;
   const isSubPageHeader =
-    isActivityPage || isConnectionsPage || isPostDetailPage || (isOrderFlowPage && pageHeader !== null);
-  const isProfilePage = pathname.startsWith("/@") || pathname.startsWith("/%40");
+    isActivityPage ||
+    isConnectionsPage ||
+    isPostDetailPage ||
+    (isOrderFlowPage && pageHeader !== null) ||
+    (pathname === "/you/edit" && pageHeader !== null);
+  const isProfilePage =
+    pathname === "/you" ||
+    pathname.startsWith("/you/") ||
+    pathname.startsWith("/@") ||
+    pathname.startsWith("/%40");
   const activityTitle = pathname === "/inbox" ? "Kotak masuk" : "Notifikasi";
   const defaultPageSubtitle = isConnectionsPage
     ? "Lihat dan kelola koneksimu."
@@ -172,7 +178,7 @@ export function Navbar({ userName, username, avatarUrl }: NavbarProps) {
 
             {!isSubPageHeader && (
               <Link
-                href={`/@${activeUsername}`}
+                href="/you"
                 aria-current={isProfilePage ? "page" : undefined}
                 className={cn(
                   "hidden items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors lg:flex",
@@ -239,7 +245,7 @@ export function Navbar({ userName, username, avatarUrl }: NavbarProps) {
 
       {!isSubPageHeader && (
       <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-outline bg-surface/95 py-2 backdrop-blur lg:hidden">
-        {[...NAV_ITEMS, { name: "You", href: `/@${activeUsername}`, icon: User }].map(
+        {[...NAV_ITEMS, { name: "You", href: "/you", icon: User }].map(
           ({ name, href, icon: Icon }) => {
             const isActive = name === "You" ? isProfilePage : pathname === href;
             return (
