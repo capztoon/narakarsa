@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ProfilePage } from "@/components/5_pages";
+import { SubPageTemplate } from "@/components/4_templates/SubPageTemplate";
 
 interface UserProfilePageProps {
   params: Promise<{ username: string }>;
@@ -7,7 +8,15 @@ interface UserProfilePageProps {
 
 async function UserProfileContent({ params }: UserProfilePageProps) {
   const { username } = await params;
-  return <ProfilePage username={username} />;
+  return (
+    <SubPageTemplate
+      title="Profil"
+      subtitle="Lihat profil dan aktivitas pengguna."
+      fallbackHref="/"
+    >
+      <ProfilePage username={username} />
+    </SubPageTemplate>
+  );
 }
 
 export default function UserProfilePage({ params }: UserProfilePageProps) {

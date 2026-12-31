@@ -16,38 +16,59 @@ export default function ChooseVendorPage() {
   const router = useRouter();
   const { draft, setDraft, isRestored } = useOrderDraft();
   const { query } = useGlobalSearch();
-  const [vendors, setVendors] = useState<OrderVendor[]>([]);
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  const [vendorState, setVendorState] = useState<{
+    requestKey: string | null;
+    vendors: OrderVendor[];
+    error: string;
+    isLoading: boolean;
+  }>({ requestKey: null, vendors: [], error: "", isLoading: true });
   const [isMapOpen, setIsMapOpen] = useState(false);
+  const searchQuery = query.trim();
+  const city = draft.location?.city ?? "";
+  const eventTypeId = draft.eventType?.id ?? "";
+  const requestKey = JSON.stringify([eventTypeId, searchQuery, city]);
+  const isCurrentRequest = vendorState.requestKey === requestKey;
+  const vendors = isCurrentRequest ? vendorState.vendors : [];
+  const error = isCurrentRequest ? vendorState.error : "";
+  const isLoading = !isCurrentRequest || vendorState.isLoading;
 
   useEffect(() => {
     if (!isRestored) return;
-    if (!draft.eventType) {
+    if (!eventTypeId) {
       router.replace("/orders/new-order/event-type");
       return;
     }
-    const eventTypeId = draft.eventType.id;
 
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      setIsLoading(true);
-      setError("");
       getVendors(
         {
           eventTypeId,
-          search: query.trim(),
-          city: draft.location?.city ?? "",
+          search: searchQuery,
+          city,
         },
         controller.signal,
       )
-        .then(setVendors)
+        .then((loadedVendors) => {
+          if (!controller.signal.aborted) {
+            setVendorState({
+              requestKey,
+              vendors: loadedVendors,
+              error: "",
+              isLoading: false,
+            });
+          }
+        })
         .catch((loadError: unknown) => {
           if (loadError instanceof Error && loadError.name === "AbortError") return;
-          setError(loadError instanceof Error ? loadError.message : "Vendor gagal dimuat.");
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setIsLoading(false);
+          if (!controller.signal.aborted) {
+            setVendorState({
+              requestKey,
+              vendors: [],
+              error: loadError instanceof Error ? loadError.message : "Vendor gagal dimuat.",
+              isLoading: false,
+            });
+          }
         });
     }, 250);
 
@@ -55,7 +76,7 @@ export default function ChooseVendorPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [draft.eventType, draft.location?.city, isRestored, query, router]);
+  }, [city, eventTypeId, isRestored, requestKey, router, searchQuery]);
 
   function chooseVendor(vendor: OrderVendor) {
     setDraft((current) => ({
@@ -71,6 +92,8 @@ export default function ChooseVendorPage() {
     setDraft((current) => ({ ...current, location }));
     setIsMapOpen(false);
   }
+
+  const hasVendorFilters = Boolean(searchQuery || city);
 
   return (
     <OrderStepFrame
@@ -114,9 +137,12 @@ export default function ChooseVendorPage() {
         </div>
 
         {isLoading ? (
-          <div className="flex min-h-40 items-center justify-center gap-2 text-sm text-on-surface-muted">
+          <div
+            className="flex min-h-40 items-center justify-center gap-2 text-sm text-on-surface-muted"
+            role="status"
+          >
             <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
-            Mencari vendor...
+            Memuat daftar vendor...
           </div>
         ) : error ? (
           <div className="rounded-2xl border border-danger/20 bg-danger/5 p-5 text-sm text-danger" role="alert">
@@ -125,9 +151,13 @@ export default function ChooseVendorPage() {
         ) : vendors.length === 0 ? (
           <div className="rounded-2xl border border-outline bg-white p-8 text-center">
             <MapPin className="mx-auto size-8 text-on-surface-muted" aria-hidden="true" />
-            <h2 className="mt-3 font-semibold text-on-surface">Vendor belum ditemukan</h2>
+            <h2 className="mt-3 font-semibold text-on-surface">
+              {hasVendorFilters ? "Vendor belum ditemukan" : "Vendor belum tersedia"}
+            </h2>
             <p className="mt-1 text-sm text-on-surface-muted">
-              Coba kata kunci atau area lain untuk jenis acara ini.
+              {hasVendorFilters
+                ? "Belum ada vendor yang cocok. Coba kata kunci atau area pencarian lain."
+                : "Belum ada vendor yang terdaftar untuk jenis acara ini. Coba lagi nanti atau pilih jenis acara lain."}
             </p>
           </div>
         ) : (

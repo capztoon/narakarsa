@@ -46,6 +46,10 @@ export function Navbar({ userName, avatarUrl }: NavbarProps) {
   const isActivityPage = pathname === "/notification" || pathname === "/inbox";
   const isOrderFlowPage = pathname.startsWith("/orders/new-order/");
   const isConnectionsPage = pathname === "/followers" || pathname === "/following";
+  const isPublicProfilePage =
+    pathname.startsWith("/@") || pathname.startsWith("/%40");
+  const isProfilePage =
+    pathname === "/you" || pathname.startsWith("/you/") || isPublicProfilePage;
   const pageHeader =
     subPageHeader?.pathname === pathname ? subPageHeader : null;
   const isPostDetailPage = pathname === "/posts" && pageHeader !== null;
@@ -53,13 +57,9 @@ export function Navbar({ userName, avatarUrl }: NavbarProps) {
     isActivityPage ||
     isConnectionsPage ||
     isPostDetailPage ||
+    isPublicProfilePage ||
     (isOrderFlowPage && pageHeader !== null) ||
     (pathname === "/you/edit" && pageHeader !== null);
-  const isProfilePage =
-    pathname === "/you" ||
-    pathname.startsWith("/you/") ||
-    pathname.startsWith("/@") ||
-    pathname.startsWith("/%40");
   const activityTitle = pathname === "/inbox" ? "Kotak masuk" : "Notifikasi";
   const defaultPageSubtitle = isConnectionsPage
     ? "Lihat dan kelola koneksimu."
@@ -67,8 +67,10 @@ export function Navbar({ userName, avatarUrl }: NavbarProps) {
       ? "Diskusi postingan dan komentar."
       : pathname === "/inbox"
         ? "Percakapan dengan pelanggan dan penyedia layanan."
-        : "Pembaruan penting terkait pesanan dan aktivitasmu.";
-  const activitySubtitle = pageHeader?.subtitle ?? defaultPageSubtitle;
+        : isPublicProfilePage
+          ? "Lihat profil dan aktivitas pengguna."
+          : "Pembaruan penting terkait pesanan dan aktivitasmu.";
+  const pageSubtitle = pageHeader?.subtitle ?? defaultPageSubtitle;
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -96,9 +98,13 @@ export function Navbar({ userName, avatarUrl }: NavbarProps) {
               <Greeting
                 title={
                   pageHeader?.title ??
-                  (isActivityPage ? activityTitle : "Detail postingan")
+                  (isActivityPage
+                    ? activityTitle
+                    : isPublicProfilePage
+                      ? "Profil"
+                      : "Detail postingan")
                 }
-                subtitle={activitySubtitle}
+                subtitle={pageSubtitle}
                 showAvatar={false}
               />
             </div>
