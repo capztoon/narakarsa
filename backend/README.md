@@ -28,6 +28,8 @@ npm run db:generate
 
 The Prisma schema describes the application tables. Custom SQL migrations maintain the rating and schedule check constraints and the `users.updated_at` trigger from the SQL schema. Registration migrations add customer profile fields and pending vendor applications. The vendor-role migration creates `VENDOR` and maps existing vendor applications/businesses to that role. The Neon Auth migration links application profiles to Neon user IDs and removes the old password and one-time-token storage from `public`; it does not modify Neon's managed `neon_auth` schema. Prisma manages the `_prisma_migrations` table itself; do not add it to `schema.prisma`.
 
+The `20261231100000_live_app_content` migration adds post categories, comments, reactions, saved posts, follows, notifications, and inbox conversations/messages. It creates schema only and inserts no demo or seed content. Apply it to the intended database with `npm run db:deploy` before deploying the feed, connections, activity, or inbox endpoints. Existing posts and orders are preserved.
+
 For an already-populated database, first verify that its tables match the baseline. Then mark the baseline as applied once:
 
 ```sh
@@ -60,7 +62,7 @@ Profile images use the configured S3-compatible bucket. Authenticated requests c
 
 ## Customer order workflow
 
-The order flow is customer-only and is exposed through `/api/orders`: `GET /event-types`, `GET /vendors?eventTypeId=...`, `GET /vendors/:vendorId/catalog?eventTypeId=...`, `GET /payment-methods`, `POST /checkout`, and `GET /mine`. The Next.js app proxies these requests and supplies the Neon access token.
+The order flow is exposed through `/api/orders`: catalog discovery, payment methods, and checkout are customer-only; `GET /mine` returns the signed-in customer's orders or the orders for a signed-in vendor's business. `GET /categories` returns active catalog categories. The Next.js app proxies these requests and supplies the Neon access token.
 
 Apply the `20261230120000_order_workflow` migration before using these endpoints. It adds product/service classification and a JSON form schema to `services`, groups a checkout containing multiple vendor orders, and seeds event types, pending statuses, and the initial transfer/cash payment methods. Existing catalog entries default to `SERVICE`; set `item_type` to `PRODUCT` for goods. Checkout validates catalog-specific form answers, calculates prices from the database, and stores fulfillment and appointment choices with each order. Payment methods are recorded as pending selections only; no payment gateway is connected.
 

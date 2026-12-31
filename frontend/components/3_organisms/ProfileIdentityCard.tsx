@@ -19,7 +19,7 @@ export function ProfileIdentityCard({
   secondaryAction,
 }: {
   profile: ProfileData;
-  onAction: () => void;
+  onAction?: () => void;
   isVerified?: boolean;
   displayName?: string;
   actionLabel?: string;
@@ -141,16 +141,18 @@ export function ProfileIdentityCard({
           {secondaryAction && (
             <div className="min-w-0 flex-1 sm:flex-none">{secondaryAction}</div>
           )}
-          <Button
-            type="button"
-            variant="outlined"
-            size="sm"
-            onClick={onAction}
-            className="min-w-0 flex-1 sm:flex-none sm:w-auto"
-          >
-            {actionIcon}
-            {actionLabel}
-          </Button>
+          {onAction && (
+            <Button
+              type="button"
+              variant="outlined"
+              size="sm"
+              onClick={onAction}
+              className="min-w-0 flex-1 sm:flex-none sm:w-auto"
+            >
+              {actionIcon}
+              {actionLabel}
+            </Button>
+          )}
         </div>
       </div>
     </Card>

@@ -7,6 +7,9 @@ import { authRouter } from "./auth/auth.routes";
 import { profileRouter } from "./profiles/profile.routes";
 import { storageRouter } from "./storage/storage.routes";
 import { orderRouter } from "./orders/order.routes";
+import { postRouter } from "./posts/post.routes";
+import { connectionRouter } from "./connections/connection.routes";
+import { activityRouter } from "./activity/activity.routes";
 
 function getFrontendOrigin(): string {
   const configuredOrigin = process.env.FRONTEND_ORIGIN ?? process.env.FRONTEND_URL;
@@ -48,6 +51,9 @@ app.use("/api/profiles", profileRouter);
 app.use("/api/auth", authRouter);
 
 app.use("/api/orders", orderRouter);
+app.use("/api/posts", postRouter);
+app.use("/api/connections", connectionRouter);
+app.use("/api/activity", activityRouter);
 
 const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
   if (error instanceof SyntaxError && "body" in error) {

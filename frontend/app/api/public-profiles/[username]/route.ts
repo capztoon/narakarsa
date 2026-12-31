@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { getBackendApiUrl } from "@/lib/backend-api";
 import { getNeonAccessToken } from "@/lib/neon-auth-server";
 
-export async function GET(
-  _request: Request,
+async function proxyProfileRequest(
+  request: Request,
   { params }: { params: Promise<{ username: string }> },
 ) {
   const { username } = await params;
@@ -22,7 +22,14 @@ export async function GET(
     apiResponse = await fetch(
       getBackendApiUrl(`/api/profiles/${encodeURIComponent(username)}`),
       {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        method: request.method,
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(request.method !== "GET"
+            ? { "Content-Type": "application/json" }
+            : {}),
+        },
+        ...(request.method !== "GET" ? { body: await request.text() } : {}),
         cache: "no-store",
       },
     );
@@ -49,3 +56,6 @@ export async function GET(
     headers: { "Cache-Control": "no-store" },
   });
 }
+
+export const GET = proxyProfileRequest;
+export const PATCH = proxyProfileRequest;

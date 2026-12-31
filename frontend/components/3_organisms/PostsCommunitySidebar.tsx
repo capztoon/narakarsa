@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Avatar, Badge, Card } from "../1_atoms";
-import { CompactPostCard } from "../2_molecules";
 import type { FeedPostData } from "../2_molecules/FeedPostCard";
-import { FOLLOWERS, FOLLOWING, type ConnectionAccount } from "@/lib/connection-data";
+import type { ConnectionAccount } from "@/lib/connection-data";
 import { POST_TOPICS, type PostTopic } from "./PostsDiscoverySidebar";
 
 function ConnectionPreviewCard({
@@ -56,11 +55,15 @@ function ConnectionPreviewCard({
 export function PostsCommunitySidebar({
   posts,
   onTopicChange,
-  recentlyViewedPosts,
+  followers,
+  following,
+  connectionError,
 }: {
   posts: FeedPostData[];
   onTopicChange: (topic: PostTopic) => void;
-  recentlyViewedPosts: FeedPostData[];
+  followers: ConnectionAccount[];
+  following: ConnectionAccount[];
+  connectionError: string;
 }) {
   const topicCounts = posts.reduce((counts, post) => {
     counts.set(post.category, (counts.get(post.category) ?? 0) + 1);
@@ -101,46 +104,18 @@ export function PostsCommunitySidebar({
         <ConnectionPreviewCard
           title="Pengikut"
           href="/followers"
-          accounts={FOLLOWERS}
+          accounts={followers}
         />
         <ConnectionPreviewCard
           title="Mengikuti"
           href="/following"
-          accounts={FOLLOWING}
+          accounts={following}
         />
-
-        <section aria-labelledby="recent-posts-heading">
-          <h2
-            id="recent-posts-heading"
-            className="mb-3 text-sm font-semibold text-on-surface"
-          >
-            Terakhir dilihat
-          </h2>
-          {recentlyViewedPosts.length ? (
-            <div className="space-y-2">
-              {recentlyViewedPosts.map((post) => (
-              <CompactPostCard
-                key={post.id}
-                id={post.id}
-                author={post.author}
-                handle={post.handle}
-                createdAt={post.createdAt}
-                category={post.category}
-                isPromotion={post.isPromotion}
-                body={post.body}
-                likes={post.likes}
-                dislikes={post.dislikes ?? 0}
-                comments={post.comments}
-                imageCount={post.imageCount}
-              />
-              ))}
-            </div>
-          ) : (
-            <p className="rounded-2xl bg-surface px-4 py-5 text-xs leading-5 text-on-surface-muted">
-              Postingan yang kamu buka akan muncul di sini.
-            </p>
-          )}
-        </section>
+        {connectionError && (
+          <p className="rounded-2xl bg-surface px-4 py-5 text-xs leading-5 text-on-surface-muted" role="status">
+            {connectionError}
+          </p>
+        )}
       </div>
     </aside>
   );

@@ -12,6 +12,9 @@ import type { BoardOrder } from "@/lib/order-types";
 const eventTypesResponseSchema = z.object({
   eventTypes: z.array(eventTypeSchema),
 });
+const categoriesResponseSchema = z.object({
+  categories: z.array(z.object({ name: z.string(), slug: z.string() })),
+});
 const vendorsResponseSchema = z.object({
   vendors: z.array(orderVendorSchema),
 });
@@ -90,6 +93,15 @@ export async function getEventTypes(signal?: AbortSignal) {
     signal,
   });
   return response.eventTypes;
+}
+
+export async function getServiceCategories(signal?: AbortSignal) {
+  const response = await requestJson(
+    "/api/orders/categories",
+    categoriesResponseSchema,
+    { signal },
+  );
+  return response.categories;
 }
 
 export async function getVendors(

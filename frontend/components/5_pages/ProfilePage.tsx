@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/2_molecules";
 import { AccountSwitcherDrawer } from "@/components/3_organisms/AccountSwitcherDrawer";
 import { ProfileBusinessHub } from "@/components/3_organisms/ProfileBusinessHub";
 import { useSession } from "@/components/4_templates/SessionContext";
-import { getProfileData, type ProfileData } from "@/lib/profile-data";
+import type { ProfileData, ProfileService } from "@/lib/profile-data";
 
 type CustomerTab = "info" | "posts" | "about";
 
@@ -50,6 +50,16 @@ interface ProfileResponse {
     isOpen: boolean;
     rating: string | null;
     applicationStatus: string | null;
+    websiteUrl: string | null;
+    services: ProfileService[];
+    businessHours: { days: string; hours: string }[];
+    stats: {
+      posts: number;
+      customers: number;
+      followers: number;
+      following: number;
+      services: number;
+    };
   } | null;
   posts: ProfilePost[];
 }
@@ -94,6 +104,28 @@ function isProfilePost(value: unknown): value is ProfilePost {
   );
 }
 
+function isProfileService(value: unknown): value is ProfileService {
+  if (!value || typeof value !== "object") return false;
+  const service = value as Record<string, unknown>;
+  return (
+    typeof service.id === "string" &&
+    typeof service.name === "string" &&
+    typeof service.detail === "string" &&
+    typeof service.category === "string" &&
+    typeof service.price === "string"
+  );
+}
+
+function isVendorStats(
+  value: unknown,
+): value is NonNullable<ProfileResponse["vendor"]>["stats"] {
+  if (!value || typeof value !== "object") return false;
+  const stats = value as Record<string, unknown>;
+  return ["posts", "customers", "followers", "following", "services"].every(
+    (key) => typeof stats[key] === "number",
+  );
+}
+
 function isVendorProfile(
   value: unknown,
 ): value is NonNullable<ProfileResponse["vendor"]> {
@@ -109,7 +141,21 @@ function isVendorProfile(
     typeof vendor.isVerified === "boolean" &&
     typeof vendor.isOpen === "boolean" &&
     (typeof vendor.rating === "string" || vendor.rating === null) &&
-    (typeof vendor.applicationStatus === "string" || vendor.applicationStatus === null)
+    (typeof vendor.applicationStatus === "string" || vendor.applicationStatus === null) &&
+    (typeof vendor.websiteUrl === "string" || vendor.websiteUrl === null) &&
+    Array.isArray(vendor.services) &&
+    vendor.services.every(isProfileService) &&
+    Array.isArray(vendor.businessHours) &&
+    vendor.businessHours.every(
+      (item) =>
+        item !== null &&
+        typeof item === "object" &&
+        "days" in item &&
+        typeof item.days === "string" &&
+        "hours" in item &&
+        typeof item.hours === "string",
+    ) &&
+    isVendorStats(vendor.stats)
   );
 }
 
@@ -221,9 +267,8 @@ export function ProfilePage({ username }: { username: string }) {
 
   const businessProfile = useMemo(() => {
     if (!profile || profile.role !== "VENDOR" || !profile.vendor) return null;
-    const defaultProfile = getProfileData(profile.username);
     return {
-      ...defaultProfile,
+      username: profile.username,
       name: profile.name,
       businessName: profile.vendor.businessName,
       category: profile.vendor.category,
@@ -232,9 +277,18 @@ export function ProfilePage({ username }: { username: string }) {
       phone: profile.vendor.businessPhone ?? "",
       bio: profile.vendor.description ?? profile.bio ?? "",
       isVerified: profile.vendor.isVerified,
+      isOpen: profile.vendor.isOpen,
+      businessHours: profile.vendor.businessHours,
+      services: profile.vendor.services,
+      socialMedia: profile.vendor.websiteUrl
+        ? [{ name: "Website", url: profile.vendor.websiteUrl }]
+        : [],
       stats: {
-        ...defaultProfile.stats,
+        posts: profile.vendor.stats.posts.toLocaleString("id-ID"),
+        customers: profile.vendor.stats.customers.toLocaleString("id-ID"),
         rating: profile.vendor.rating ?? "—",
+        followers: profile.vendor.stats.followers.toLocaleString("id-ID"),
+        following: profile.vendor.stats.following.toLocaleString("id-ID"),
       },
     } satisfies ProfileData;
   }, [profile]);
@@ -262,6 +316,7 @@ export function ProfilePage({ username }: { username: string }) {
       <>
         <div className="min-w-0">
           <ProfileBusinessHub
+            key={profile.username}
             profile={businessProfile}
             onBack={() => router.back()}
             onManageAccount={

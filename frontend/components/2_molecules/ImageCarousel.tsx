@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import {
   Camera,
   Flower2,
@@ -12,7 +13,6 @@ import {
 import type { PostArtwork } from "./FeedPostCard";
 import { Carousel } from "./SnapCarousel";
 import { cn } from "@/lib/utils";
-import { POST_IMAGES } from "@/lib/post-images";
 
 const ARTWORKS: Record<PostArtwork, { icon: LucideIcon; gradient: string }> = {
   wedding: { icon: Heart, gradient: "from-rose-100 via-orange-50 to-amber-100" },
@@ -26,18 +26,20 @@ export function ImageCarousel({
   artwork,
   category,
   imageCount,
+  imageUrls,
   size = "card",
   imageGalleryHref,
 }: {
   artwork: PostArtwork;
   category: string;
   imageCount: number;
+  imageUrls: string[];
   size?: "card" | "detail";
   imageGalleryHref?: string;
 }) {
   void size;
-  const hasImages = imageCount > 0;
-  const count = Math.max(imageCount, 1);
+  const hasImages = imageUrls.length > 0;
+  const count = imageCount > 0 ? Math.max(imageUrls.length, 1) : 1;
   const ArtworkIcon = ARTWORKS[artwork].icon;
 
   return (
@@ -50,6 +52,7 @@ export function ImageCarousel({
       contentInset={0}
     >
       {Array.from({ length: count }, (_, index) => {
+        const imageUrl = imageUrls[index];
         const slide = (
           <div
             role="img"
@@ -63,13 +66,16 @@ export function ImageCarousel({
               "bg-surface-high",
             )}
           >
-            {POST_IMAGES[artwork][index % POST_IMAGES[artwork].length] && (
+            {imageUrl && (
               <div
                 aria-hidden="true"
                 className="absolute inset-0 overflow-hidden"
               >
-                <img
-                  src={POST_IMAGES[artwork][index % POST_IMAGES[artwork].length]}
+                <Image
+                  width={1200}
+                  height={900}
+                  unoptimized
+                  src={imageUrl}
                   alt=""
                   className="h-full w-full scale-110 object-cover blur-3xl saturate-125"
                 />
@@ -81,22 +87,28 @@ export function ImageCarousel({
                 "w-[calc(100%-76px)]",
               )}
             >
-              {POST_IMAGES[artwork][index % POST_IMAGES[artwork].length] ? (
+              {imageUrl ? (
                 imageGalleryHref ? (
                   <Link
                     href={`${imageGalleryHref}&index=${index}`}
                     aria-label={`Buka foto ${index + 1} layar penuh`}
                     className="block h-full w-full"
                   >
-                    <img
-                      src={POST_IMAGES[artwork][index % POST_IMAGES[artwork].length]}
+                    <Image
+                      width={1200}
+                      height={900}
+                      unoptimized
+                      src={imageUrl}
                       alt={hasImages ? `Foto ${index + 1} dari ${count} untuk ${category}` : `Ilustrasi ${category}`}
                       className="block h-auto w-full object-contain"
                     />
                   </Link>
                 ) : (
-                  <img
-                    src={POST_IMAGES[artwork][index % POST_IMAGES[artwork].length]}
+                  <Image
+                    width={1200}
+                    height={900}
+                    unoptimized
+                    src={imageUrl}
                     alt={hasImages ? `Foto ${index + 1} dari ${count} untuk ${category}` : `Ilustrasi ${category}`}
                     className="block h-auto w-full object-contain"
                   />

@@ -9,29 +9,38 @@ datasource db {
 }
 
 model User {
-  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  roleId             String               @map("role_id") @db.Uuid
-  name               String               @map("full_name") @db.VarChar(255)
-  email              String               @unique @db.VarChar(255)
-  neon_auth_user_id  String?              @unique @map("neon_auth_user_id") @db.VarChar(255)
-  phoneNumber        String               @map("phone_number") @db.VarChar(20)
-  username           String?              @unique(map: "users_username_key") @db.VarChar(30)
-  gender             String?              @db.VarChar(30)
-  birthDate          DateTime?            @map("birth_date") @db.Date
-  bio                String?
-  avatar_url         String?
-  is_active          Boolean?             @default(true)
-  createdAt          DateTime?            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime?            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  banner_url         String?
-  event_attendances  event_attendances[]
-  order_checkouts    order_checkouts[]
-  order_history      order_history[]
-  service_orders     service_orders[]
-  user_addresses     user_addresses[]
-  roles              roles                @relation(fields: [roleId], references: [id], onUpdate: NoAction)
-  vendor_application vendor_applications?
-  vendors            vendors[]
+  id                   String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roleId               String                      @map("role_id") @db.Uuid
+  name                 String                      @map("full_name") @db.VarChar(255)
+  email                String                      @unique @db.VarChar(255)
+  neon_auth_user_id    String?                     @unique @map("neon_auth_user_id") @db.VarChar(255)
+  phoneNumber          String                      @map("phone_number") @db.VarChar(20)
+  username             String?                     @unique(map: "users_username_key") @db.VarChar(30)
+  gender               String?                     @db.VarChar(30)
+  birthDate            DateTime?                   @map("birth_date") @db.Date
+  bio                  String?
+  avatar_url           String?
+  is_active            Boolean?                    @default(true)
+  createdAt            DateTime?                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime?                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  banner_url           String?
+  event_attendances    event_attendances[]
+  order_checkouts      order_checkouts[]
+  order_history        order_history[]
+  service_orders       service_orders[]
+  user_addresses       user_addresses[]
+  roles                roles                       @relation(fields: [roleId], references: [id], onUpdate: NoAction)
+  vendor_application   vendor_applications?
+  vendors              vendors[]
+  comments             post_comments[]
+  post_reactions       post_reactions[]
+  saved_posts          saved_posts[]
+  followers            user_follows[]              @relation("user_follows_followed")
+  following            user_follows[]              @relation("user_follows_follower")
+  notifications        notifications[]             @relation("notification_recipient")
+  sent_notifications   notifications[]             @relation("notification_actor")
+  conversation_members conversation_participants[]
+  sent_messages        messages[]
 
   @@index([roleId], map: "idx_users_role_id")
   @@map("users")
@@ -227,17 +236,126 @@ model posts {
   order_id       String?           @db.Uuid
   post_type      post_content_type
   title          String?           @db.VarChar(255)
+  category       String?           @db.VarChar(100)
   content        String
   rating         Int?
   voucher_id     String?           @db.Uuid
   is_sponsored   Boolean?          @default(false)
   created_at     DateTime?         @default(now()) @db.Timestamptz(6)
   post_images    post_images[]
+  comments       post_comments[]
+  reactions      post_reactions[]
+  saved_by       saved_posts[]
+  notifications  notifications[]
   service_orders service_orders?   @relation(fields: [order_id], references: [id], onUpdate: NoAction)
   vouchers       vouchers?         @relation(fields: [voucher_id], references: [id], onUpdate: NoAction)
 
   @@index([author_id, author_type], map: "idx_posts_author")
   @@index([post_type], map: "idx_posts_type")
+  @@index([category, created_at], map: "idx_posts_category_created")
+}
+
+model post_comments {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  post_id    String          @db.Uuid
+  user_id    String          @db.Uuid
+  parent_id  String?         @db.Uuid
+  content    String
+  created_at DateTime        @default(now()) @db.Timestamptz(6)
+  posts      posts           @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      User            @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  parent     post_comments?  @relation("post_comment_replies", fields: [parent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  replies    post_comments[] @relation("post_comment_replies")
+
+  @@index([post_id, created_at], map: "idx_post_comments_post_created")
+  @@index([parent_id], map: "idx_post_comments_parent")
+}
+
+model post_reactions {
+  post_id    String             @db.Uuid
+  user_id    String             @db.Uuid
+  reaction   post_reaction_type
+  created_at DateTime           @default(now()) @db.Timestamptz(6)
+  posts      posts              @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      User               @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([post_id, user_id])
+  @@index([post_id, reaction], map: "idx_post_reactions_post_type")
+  @@index([user_id, created_at], map: "idx_post_reactions_user_created")
+}
+
+model saved_posts {
+  post_id    String   @db.Uuid
+  user_id    String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  posts      posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      User     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([post_id, user_id])
+  @@index([user_id, created_at], map: "idx_saved_posts_user_created")
+}
+
+model user_follows {
+  follower_user_id String   @db.Uuid
+  followed_user_id String   @db.Uuid
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  followed         User     @relation("user_follows_followed", fields: [followed_user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  follower         User     @relation("user_follows_follower", fields: [follower_user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([follower_user_id, followed_user_id])
+  @@index([followed_user_id, created_at], map: "idx_user_follows_followed_created")
+}
+
+model notifications {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String            @db.Uuid
+  actor_id   String?           @db.Uuid
+  post_id    String?           @db.Uuid
+  type       notification_type
+  title      String            @db.VarChar(255)
+  detail     String
+  created_at DateTime          @default(now()) @db.Timestamptz(6)
+  read_at    DateTime?         @db.Timestamptz(6)
+  starred_at DateTime?         @db.Timestamptz(6)
+  deleted_at DateTime?         @db.Timestamptz(6)
+  posts      posts?            @relation(fields: [post_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  actor      User?             @relation("notification_actor", fields: [actor_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  recipient  User              @relation("notification_recipient", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id, deleted_at, created_at], map: "idx_notifications_user_deleted_created")
+}
+
+model conversations {
+  id           String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  created_at   DateTime                    @default(now()) @db.Timestamptz(6)
+  participants conversation_participants[]
+  messages     messages[]
+}
+
+model conversation_participants {
+  conversation_id String        @db.Uuid
+  user_id         String        @db.Uuid
+  joined_at       DateTime      @default(now()) @db.Timestamptz(6)
+  last_read_at    DateTime?     @db.Timestamptz(6)
+  starred_at      DateTime?     @db.Timestamptz(6)
+  deleted_at      DateTime?     @db.Timestamptz(6)
+  conversations   conversations @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users           User          @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([conversation_id, user_id])
+  @@index([user_id, deleted_at, joined_at], map: "idx_conversation_participants_user_deleted")
+}
+
+model messages {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id String        @db.Uuid
+  sender_id       String        @db.Uuid
+  content         String
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  conversations   conversations @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sender          User          @relation(fields: [sender_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversation_id, created_at], map: "idx_messages_conversation_created")
 }
 
 model roles {
@@ -416,6 +534,19 @@ enum post_content_type {
   PROMO
   SHOWCASE
   ANNOUNCEMENT
+}
+
+enum post_reaction_type {
+  LIKE
+  DISLIKE
+}
+
+enum notification_type {
+  SYSTEM
+  FOLLOW
+  POST_LIKE
+  POST_COMMENT
+  ORDER_CREATED
 }
 
 enum service_price_type {

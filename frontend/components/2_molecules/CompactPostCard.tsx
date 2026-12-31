@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Avatar, Card } from "../1_atoms";
 import { PostActionBar } from "./PostActionBar";
 import { PostBadges } from "./PostBadges";
 import { PostOverflowMenu } from "./PostOverflowMenu";
 import { MarkdownText } from "./MarkdownText";
-import { POST_IMAGES } from "@/lib/post-images";
 import type { PostArtwork } from "./FeedPostCard";
+import { usePostInteractions } from "@/components/4_templates/usePostInteractions";
 
 export interface CompactPostCardProps {
   id?: string;
@@ -24,6 +25,15 @@ export interface CompactPostCardProps {
   comments: number;
   imageCount: number;
   artwork?: PostArtwork;
+  images?: string[];
+  isLiked?: boolean;
+  isDisliked?: boolean;
+  isSaved?: boolean;
+  isPending?: boolean;
+  interactionError?: string;
+  onLike?: () => void;
+  onDislike?: () => void;
+  onToggleSaved?: () => void;
 }
 
 export function CompactPostCard({
@@ -39,15 +49,34 @@ export function CompactPostCard({
   comments,
   imageCount,
   artwork,
+  images = [],
+  isLiked: initialIsLiked = false,
+  isDisliked: initialIsDisliked = false,
+  isSaved: initialIsSaved = false,
+  isPending: externalIsPending,
+  interactionError: externalError,
+  onLike: externalOnLike,
+  onDislike: externalOnDislike,
+  onToggleSaved: externalOnToggleSaved,
 }: CompactPostCardProps) {
   const router = useRouter();
-  const [isLiked, setIsLiked] = useState(false);
-  const [isDisliked, setIsDisliked] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
   const [actionMessage, setActionMessage] = useState("");
   const markdownRef = useRef<HTMLDivElement>(null);
   const [isTextOverflowing, setIsTextOverflowing] = useState(false);
+  const interactions = usePostInteractions({
+    id,
+    likes,
+    dislikes,
+    isLiked: initialIsLiked,
+    isDisliked: initialIsDisliked,
+    isSaved: initialIsSaved,
+  });
+  const isLiked = externalOnLike ? initialIsLiked : interactions.isLiked;
+  const isDisliked = externalOnDislike ? initialIsDisliked : interactions.isDisliked;
+  const isSaved = externalOnToggleSaved ? initialIsSaved : interactions.isSaved;
+  const isPending = externalIsPending ?? interactions.isPending;
+  const interactionError = externalError ?? interactions.error;
 
   useEffect(() => {
     const element = markdownRef.current;
@@ -114,7 +143,7 @@ export function CompactPostCard({
           </div>
           <PostOverflowMenu
             isSaved={isSaved}
-            onToggleSaved={() => setIsSaved((saved) => !saved)}
+            onToggleSaved={externalOnToggleSaved ?? (() => void interactions.toggleSaved())}
             onCopyLink={sharePost}
             onReport={() => setActionMessage("Fitur laporan belum tersedia.")}
             onHide={() => setIsHidden(true)}
@@ -146,20 +175,26 @@ export function CompactPostCard({
             )}
           </div>
 
-          {imageCount > 0 && artwork && (
+          {imageCount > 0 && artwork && images[0] && (
             <div
               aria-label={`${imageCount} foto`}
               role="img"
               className="relative w-28 shrink-0 overflow-hidden rounded-xl bg-surface-high"
             >
-              <img
-                src={POST_IMAGES[artwork][0]}
+              <Image
+                width={320}
+                height={240}
+                unoptimized
+                src={images[0]}
                 alt=""
                 aria-hidden="true"
                 className="absolute inset-0 h-full w-full scale-125 object-cover blur-xl"
               />
-              <img
-                src={POST_IMAGES[artwork][0]}
+              <Image
+                width={320}
+                height={240}
+                unoptimized
+                src={images[0]}
                 alt={`Foto pertama postingan ${author}`}
                 className="relative z-[1] block h-auto w-full object-contain"
               />
@@ -173,22 +208,22 @@ export function CompactPostCard({
         </div>
 
         <PostActionBar
-          likes={likes}
-          dislikes={dislikes}
+          likes={externalOnLike ? likes : interactions.likes}
+          dislikes={externalOnDislike ? dislikes : interactions.dislikes}
           comments={comments}
           isLiked={isLiked}
           isDisliked={isDisliked}
+          disabled={isPending}
           commentHref={id ? `/posts?post=${encodeURIComponent(id)}` : "/posts"}
-          onLike={() => {
-            setIsLiked((liked) => !liked);
-            setIsDisliked(false);
-          }}
-          onDislike={() => {
-            setIsDisliked((disliked) => !disliked);
-            setIsLiked(false);
-          }}
+          onLike={externalOnLike ?? (() => void interactions.toggleReaction("LIKE"))}
+          onDislike={externalOnDislike ?? (() => void interactions.toggleReaction("DISLIKE"))}
           onShare={sharePost}
         />
+        {interactionError && (
+          <p className="mt-2 text-xs text-danger" role="alert">
+            {interactionError}
+          </p>
+        )}
       </article>
     </Card>
   );

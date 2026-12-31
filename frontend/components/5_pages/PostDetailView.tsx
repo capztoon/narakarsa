@@ -17,15 +17,13 @@ import { ImageCarousel } from "@/components/2_molecules/ImageCarousel";
 import { MarkdownText } from "@/components/2_molecules/MarkdownText";
 import { PostOverflowMenu } from "@/components/2_molecules/PostOverflowMenu";
 import type { FeedPostData } from "@/components/2_molecules/FeedPostCard";
-
-interface ThreadComment {
-  id: string;
-  author: string;
-  handle: string;
-  createdAt: string;
-  body: string;
-  replies: ThreadComment[];
-}
+import { usePostInteractions } from "@/components/4_templates/usePostInteractions";
+import { useSession } from "@/components/4_templates/SessionContext";
+import {
+  createPostComment,
+  getPostComments,
+  type ThreadComment,
+} from "@/services/post.service";
 
 const MARKDOWN_FORMATS = [
   { label: "Tebal", prefix: "**", suffix: "**", placeholder: "teks tebal", icon: Bold },
@@ -48,44 +46,6 @@ const MARKDOWN_FORMATS = [
 ] as const;
 
 const COMMENT_EMOJIS = ["😀", "😊", "😍", "🥳", "😂", "✨", "💐", "❤️", "👏", "🎉"];
-
-function createStarterComments(post: FeedPostData): ThreadComment[] {
-  return [
-    {
-      id: `${post.id}-comment-1`,
-      author: "Nadia Putri",
-      handle: "@nadiaputri",
-      createdAt: "1 jam lalu",
-      body: "Kombinasi warnanya cantik banget. Boleh tahu detail konsepnya?",
-      replies: [
-        {
-          id: `${post.id}-reply-1`,
-          author: post.author,
-          handle: post.handle,
-          createdAt: "45 menit lalu",
-          body: "Terima kasih sudah mampir dan ikut berbagi pendapat!",
-          replies: [],
-        },
-      ],
-    },
-    {
-      id: `${post.id}-comment-2`,
-      author: "Ayu Lestari",
-      handle: "@ayulestari",
-      createdAt: "35 menit lalu",
-      body: "Detailnya bikin suasananya terasa hangat dan intim.",
-      replies: [],
-    },
-    {
-      id: `${post.id}-comment-3`,
-      author: "Dimas Ardi",
-      handle: "@dimasardi",
-      createdAt: "12 menit lalu",
-      body: "Inspirasi yang pas untuk acara keluarga. Simpan dulu ya!",
-      replies: [],
-    },
-  ];
-}
 
 function CommentItem({
   comment,
@@ -156,19 +116,39 @@ function appendReply(
 }
 
 export function PostDetailView({ post }: { post: FeedPostData }) {
-  const [comments, setComments] = useState(() => createStarterComments(post));
-  const [submittedCommentCount, setSubmittedCommentCount] = useState(0);
+  const { user } = useSession();
+  const [comments, setComments] = useState<ThreadComment[]>([]);
+  const [commentCount, setCommentCount] = useState(post.comments);
+  const [isCommentsLoading, setIsCommentsLoading] = useState(true);
+  const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [commentError, setCommentError] = useState("");
   const [draft, setDraft] = useState("");
   const [replyingTo, setReplyingTo] = useState<ThreadComment | null>(null);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
-  const [isLiked, setIsLiked] = useState(false);
-  const [isDisliked, setIsDisliked] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
   const [actionMessage, setActionMessage] = useState("");
   const [shareMessage, setShareMessage] = useState("");
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const commentCount = post.comments + submittedCommentCount;
+  const interactions = usePostInteractions(post);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getPostComments(post.id, controller.signal)
+      .then((result) => {
+        setComments(result.comments);
+        setCommentCount(result.totalCount);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setCommentError(
+          error instanceof Error ? error.message : "Komentar gagal dimuat.",
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsCommentsLoading(false);
+      });
+    return () => controller.abort();
+  }, [post.id]);
 
   useEffect(() => {
     if (!isComposerOpen) return;
@@ -219,30 +199,36 @@ export function PostDetailView({ post }: { post: FeedPostData }) {
     });
   }
 
-  function submitComment(event: FormEvent<HTMLFormElement>) {
+  async function submitComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = draft.trim();
-    if (!body) return;
+    if (!body || isSubmittingComment) return;
 
-    const comment: ThreadComment = {
-      id: `comment-${Date.now()}`,
-      author: "Sahabat Narakarsa",
-      handle: "@sahabat",
-      createdAt: "Baru saja",
-      body,
-      replies: [],
-    };
-
-    if (replyingTo) {
-      setComments((current) => appendReply(current, replyingTo.id, comment).comments);
-    } else {
-      setComments((current) => [comment, ...current]);
+    setIsSubmittingComment(true);
+    setCommentError("");
+    try {
+      const result = await createPostComment(post.id, {
+        content: body,
+        ...(replyingTo ? { parentId: replyingTo.id } : {}),
+      });
+      if (replyingTo) {
+        setComments((current) =>
+          appendReply(current, replyingTo.id, result.comment).comments,
+        );
+      } else {
+        setComments((current) => [result.comment, ...current]);
+      }
+      setCommentCount((current) => current + 1);
+      setDraft("");
+      setReplyingTo(null);
+      closeComposer();
+    } catch (error) {
+      setCommentError(
+        error instanceof Error ? error.message : "Komentar gagal dikirim.",
+      );
+    } finally {
+      setIsSubmittingComment(false);
     }
-
-    setSubmittedCommentCount((current) => current + 1);
-    setDraft("");
-    setReplyingTo(null);
-    closeComposer();
   }
 
   function startReply(comment: ThreadComment) {
@@ -288,8 +274,8 @@ export function PostDetailView({ post }: { post: FeedPostData }) {
               )}
             </div>
             <PostOverflowMenu
-              isSaved={isSaved}
-              onToggleSaved={() => setIsSaved((saved) => !saved)}
+              isSaved={interactions.isSaved}
+              onToggleSaved={() => void interactions.toggleSaved()}
               onCopyLink={sharePost}
               onReport={() => setActionMessage("Fitur laporan belum tersedia.")}
               onHide={() => {}}
@@ -307,26 +293,27 @@ export function PostDetailView({ post }: { post: FeedPostData }) {
             artwork={post.artwork}
             category={post.category}
             imageCount={post.imageCount}
+            imageUrls={post.images}
             size="detail"
             imageGalleryHref={`/posts-images/${encodeURIComponent(post.id)}?artwork=${post.artwork}&count=${post.imageCount}`}
           />
           <PostActionBar
-            likes={post.likes}
-            dislikes={post.dislikes ?? 0}
+            likes={interactions.likes}
+            dislikes={interactions.dislikes}
             comments={commentCount}
-            isLiked={isLiked}
-            isDisliked={isDisliked}
+            isLiked={interactions.isLiked}
+            isDisliked={interactions.isDisliked}
+            disabled={interactions.isPending}
             commentHref="#comments"
-            onLike={() => {
-              setIsLiked((current) => !current);
-              setIsDisliked(false);
-            }}
-            onDislike={() => {
-              setIsDisliked((current) => !current);
-              setIsLiked(false);
-            }}
+            onLike={() => void interactions.toggleReaction("LIKE")}
+            onDislike={() => void interactions.toggleReaction("DISLIKE")}
             onShare={() => void sharePost()}
           />
+          {(interactions.error || actionMessage) && (
+            <p className="mt-2 text-xs text-danger" role="alert">
+              {interactions.error || actionMessage}
+            </p>
+          )}
           {shareMessage && (
             <p className="mt-2 text-xs text-on-surface-muted" role="status">
               {shareMessage}
@@ -355,20 +342,26 @@ export function PostDetailView({ post }: { post: FeedPostData }) {
             aria-label="Tulis komentar"
             className="mt-4 flex w-full items-center gap-3 rounded-xl border border-outline-strong/50 bg-surface/60 p-3 text-left transition hover:bg-surface"
           >
-            <Avatar name="Sahabat Narakarsa" size="sm" />
+            <Avatar name={user?.name ?? "Pengguna"} size="sm" />
             <span className="min-w-0 flex-1 truncate text-sm text-on-surface-muted">
               Tulis komentar...
             </span>
           </button>
 
           <div className="mt-6 space-y-6">
-            {comments.map((comment) => (
+            {isCommentsLoading ? (
+              <p className="text-sm text-on-surface-muted">Memuat komentar...</p>
+            ) : commentError ? (
+              <p className="text-sm text-danger" role="alert">{commentError}</p>
+            ) : comments.length > 0 ? comments.map((comment) => (
               <CommentItem
                 key={comment.id}
                 comment={comment}
                 onReply={startReply}
               />
-            ))}
+            )) : (
+              <p className="text-sm text-on-surface-muted">Belum ada komentar.</p>
+            )}
           </div>
         </section>
       </Card>
@@ -447,7 +440,7 @@ export function PostDetailView({ post }: { post: FeedPostData }) {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <span className="text-[11px] text-on-surface-muted">{draft.length}/1000</span>
-              <Button type="submit" size="sm" disabled={!draft.trim()}>
+              <Button type="submit" size="sm" disabled={!draft.trim() || isSubmittingComment}>
                 <Send className="size-4" aria-hidden="true" />
                 Kirim
               </Button>

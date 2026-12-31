@@ -11,7 +11,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "test": "npm run build && node --test dist/auth/auth.schemas.test.js dist/orders/order.schemas.test.js dist/profiles/profile-access.test.js dist/storage/image-validation.test.js dist/storage/s3-client.test.js"
+    "test": "npm run build && node --test dist/auth/auth.schemas.test.js dist/orders/order.schemas.test.js dist/posts/post.schemas.test.js dist/profiles/profile-access.test.js dist/storage/image-validation.test.js dist/storage/s3-client.test.js"
   },
   "keywords": [],
   "author": "",

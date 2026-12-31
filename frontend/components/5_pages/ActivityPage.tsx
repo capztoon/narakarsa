@@ -1,12 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SubPageTemplate } from "@/components/4_templates";
 import { ActivityCenter } from "@/components/3_organisms/ActivityCenter";
 import { useGlobalSearch } from "@/components/4_templates/GlobalSearchContext";
 import {
-  INITIAL_CONVERSATIONS,
-  INITIAL_NOTIFICATIONS,
   INBOX_FILTERS,
   NOTIFICATION_FILTERS,
   type ActivityFilter,
@@ -14,6 +12,7 @@ import {
   type ActivityRecord,
   type ActivityTab,
 } from "@/lib/activity-data";
+import { getActivityRecords, updateActivityRecord } from "@/services/activity.service";
 
 type SelectionMode = "individual" | "all";
 
@@ -22,14 +21,41 @@ export function ActivityPage({ kind }: { kind: ActivityKind }) {
   const title = isInbox ? "Kotak masuk" : "Notifikasi";
   const filters = isInbox ? INBOX_FILTERS : NOTIFICATION_FILTERS;
   const { query, setQuery } = useGlobalSearch();
-  const [records, setRecords] = useState<ActivityRecord[]>(() =>
-    isInbox ? INITIAL_CONVERSATIONS : INITIAL_NOTIFICATIONS,
-  );
+  const [state, setState] = useState<{
+    kind: ActivityKind;
+    records: ActivityRecord[];
+    isLoading: boolean;
+    error: string;
+  }>({ kind, records: [], isLoading: true, error: "" });
   const [activeTab, setActiveTab] = useState<ActivityTab>("main");
   const [activeFilter, setActiveFilter] = useState<ActivityFilter>("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectionEnabled, setSelectionEnabled] = useState(false);
   const [selectionMode, setSelectionMode] = useState<SelectionMode>("individual");
+  const records = useMemo(
+    () => (state.kind === kind ? state.records : []),
+    [kind, state.kind, state.records],
+  );
+  const isLoading = state.kind !== kind || state.isLoading;
+  const error = state.kind === kind ? state.error : "";
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getActivityRecords(kind, controller.signal)
+      .then((loadedRecords) => {
+        setState({ kind, records: loadedRecords, isLoading: false, error: "" });
+      })
+      .catch((loadError: unknown) => {
+        if (loadError instanceof Error && loadError.name === "AbortError") return;
+        setState({
+          kind,
+          records: [],
+          isLoading: false,
+          error: loadError instanceof Error ? loadError.message : "Aktivitas gagal dimuat.",
+        });
+      });
+    return () => controller.abort();
+  }, [kind]);
 
   const unreadCount = records.filter((record) => record.unread && !record.deleted).length;
   const subtitle = isInbox
@@ -44,7 +70,6 @@ export function ActivityPage({ kind }: { kind: ActivityKind }) {
       if (activeFilter === "unread" && !record.unread) return false;
       if (activeFilter === "read" && record.unread) return false;
       if (activeFilter === "system" && !record.system) return false;
-      if (activeFilter === "mentioned" && !record.mentioned) return false;
       if (activeFilter === "following" && !record.following) return false;
       return !term || `${record.title} ${record.detail}`.toLocaleLowerCase("id").includes(term);
     });
@@ -53,23 +78,84 @@ export function ActivityPage({ kind }: { kind: ActivityKind }) {
     return result;
   }, [activeFilter, activeTab, query, records]);
 
-  function updateRecord(id: string, update: (record: ActivityRecord) => ActivityRecord) {
-    setRecords((current) => current.map((record) => (record.id === id ? update(record) : record)));
+  async function mutateRecord(
+    id: string,
+    action: "read" | "starred" | "deleted",
+    value?: boolean,
+  ) {
+    try {
+      await updateActivityRecord(kind, id, action, value);
+      setState((current) => ({
+        ...current,
+        records: current.records.map((record) =>
+          record.id === id
+            ? {
+                ...record,
+                ...(action === "read"
+                  ? { unread: false }
+                  : action === "starred"
+                    ? { starred: value ?? false }
+                    : { deleted: value ?? false }),
+              }
+            : record,
+        ),
+        error: "",
+      }));
+    } catch (updateError) {
+      setState((current) => ({
+        ...current,
+        error:
+          updateError instanceof Error
+            ? updateError.message
+            : "Perubahan aktivitas gagal disimpan.",
+      }));
+    }
   }
 
-  function updateSelected(update: (record: ActivityRecord) => ActivityRecord) {
-    setRecords((current) =>
-      current.map((record) => (selectedIds.includes(record.id) ? update(record) : record)),
-    );
-    setSelectedIds([]);
-    setSelectionMode("individual");
-  }
-
-  function handleToggleSelectedStar() {
-    const shouldStar = selectedIds.some(
-      (id) => !records.find((record) => record.id === id)?.starred,
-    );
-    updateSelected((record) => ({ ...record, starred: shouldStar }));
+  async function mutateSelected(action: "starred" | "deleted", value: boolean) {
+    const selectedRecords = records.filter((record) => selectedIds.includes(record.id));
+    try {
+      await Promise.all(
+        selectedRecords.map((record) =>
+          updateActivityRecord(kind, record.id, action, value),
+        ),
+      );
+      const selected = new Set(selectedIds);
+      setState((current) => ({
+        ...current,
+        records: current.records.map((record) =>
+          selected.has(record.id)
+            ? action === "starred"
+              ? { ...record, starred: value }
+              : { ...record, deleted: value }
+            : record,
+        ),
+        error: "",
+      }));
+      setSelectedIds([]);
+      setSelectionMode("individual");
+    } catch (updateError) {
+      setState((current) => ({
+        ...current,
+        error:
+          updateError instanceof Error
+            ? updateError.message
+            : "Perubahan aktivitas gagal disimpan.",
+      }));
+      getActivityRecords(kind)
+        .then((loadedRecords) => {
+          setState((current) => ({ ...current, records: loadedRecords }));
+        })
+        .catch((reloadError: unknown) => {
+          setState((current) => ({
+            ...current,
+            error:
+              reloadError instanceof Error
+                ? reloadError.message
+                : "Aktivitas belum dapat disegarkan.",
+          }));
+        });
+    }
   }
 
   return (
@@ -85,6 +171,8 @@ export function ActivityPage({ kind }: { kind: ActivityKind }) {
         selectionEnabled={selectionEnabled}
         selectionMode={selectionMode}
         query={query}
+        isLoading={isLoading}
+        error={error}
         onSelectFilter={(filter) => {
           setActiveFilter(filter);
           setSelectedIds([]);
@@ -113,18 +201,27 @@ export function ActivityPage({ kind }: { kind: ActivityKind }) {
               : [...current, id],
           );
         }}
-        onToggleSelectedStar={handleToggleSelectedStar}
+        onToggleSelectedStar={() => {
+          const shouldStar = selectedIds.some(
+            (id) => !records.find((record) => record.id === id)?.starred,
+          );
+          void mutateSelected("starred", shouldStar);
+        }}
         onToggleSelectedDeleted={() =>
-          updateSelected((record) => ({ ...record, deleted: activeTab !== "deleted" }))
+          void mutateSelected("deleted", activeTab === "deleted" ? false : true)
         }
-        onRead={(id) => updateRecord(id, (record) => ({ ...record, unread: false }))}
+        onRead={(id) => void mutateRecord(id, "read")}
         onToggleStar={(id) => {
-          updateRecord(id, (record) => ({ ...record, starred: !record.starred }));
+          const record = records.find((item) => item.id === id);
+          if (record) void mutateRecord(id, "starred", !record.starred);
         }}
         onToggleDeleted={(id) => {
-          updateRecord(id, (record) => ({ ...record, deleted: !record.deleted }));
-          setSelectedIds((current) => current.filter((selectedId) => selectedId !== id));
-          setSelectionMode("individual");
+          const record = records.find((item) => item.id === id);
+          if (record) {
+            void mutateRecord(id, "deleted", !record.deleted);
+            setSelectedIds((current) => current.filter((selectedId) => selectedId !== id));
+            setSelectionMode("individual");
+          }
         }}
         onClearSearch={() => setQuery("")}
       />

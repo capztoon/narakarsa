@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowUp, Filter } from "lucide-react";
+import { ArrowDown, ArrowUp, Filter, LoaderCircle } from "lucide-react";
 import { Button, Switch, Textarea } from "@/components/1_atoms";
-import { FeedPostCard, type FeedPostData, type PostArtwork } from "@/components/2_molecules/FeedPostCard";
+import { FeedPostCard, type FeedPostData } from "@/components/2_molecules/FeedPostCard";
 import { BottomDrawer, EmptyState } from "@/components/2_molecules";
 import {
   CreateFab,
@@ -14,7 +14,9 @@ import {
   type PostTopic,
 } from "@/components/3_organisms";
 import { useGlobalSearch } from "@/components/4_templates/GlobalSearchContext";
-import { PROFILE_POSTS } from "@/lib/profile-data";
+import { createPost as createPostRequest, getPost, getPosts } from "@/services/post.service";
+import { getConnections } from "@/services/connection.service";
+import type { ConnectionAccount } from "@/lib/connection-data";
 import { PostDetailView } from "./PostDetailView";
 
 type FeedSort = "newest" | "oldest";
@@ -84,120 +86,23 @@ function isExploreFilter(topic: PostTopic): topic is ExploreFilter {
   return topic === "Semua" || topic === "Populer" || topic === "Terdekat" || topic === "Promo";
 }
 
-const INITIAL_POSTS: FeedPostData[] = [
-  {
-    id: "panjang-dummy-1",
-    author: "Ruang Cerita Panjang",
-    handle: "@ruangcerita",
-    createdAt: "Baru saja",
-    category: "Dekorasi",
-    body: "Ini adalah dummy postingan yang sengaja dibuat dengan teks sangat panjang untuk menguji perilaku pemotongan. Pesan ini harus tetap terbaca dengan rapi hingga batas tiga baris, lalu tautan Lihat selengkapnya muncul sejajar pada baris terakhir hanya jika teks benar-benar terpotong. Bagian ini ditulis untuk memastikan pengguna dapat membaca konteks awal, memahami bahwa masih ada lanjutan, dan membuka detail tanpa harus menebak. Jika teks akhirnya muat dalam tiga baris atau kurang, tautan tersebut tidak boleh muncul.",
-    artwork: "decor",
-    likes: 19,
-    dislikes: 0,
-    comments: 4,
-    imageCount: 3,
-    isFollowing: true,
-    isNearby: true,
-    isPromotion: false,
-  },
-  {
-    id: "rani-decor-1",
-    author: "Rania Putri",
-    handle: "@raniadekor",
-    createdAt: "3 jam lalu",
-    category: "Dekorasi",
-    body: "Senang banget melihat hasil dekorasi acara kemarin. Warnanya sesuai permintaan dan suasananya terasa hangat. Detail kecil memang bisa membuat momen terasa lebih istimewa.",
-    artwork: "decor",
-    likes: 1240,
-    dislikes: 7,
-    comments: 18,
-    imageCount: 3,
-    isFollowing: true,
-    isNearby: true,
-    isPromotion: false,
-  },
-  {
-    id: "alya-wedding-1",
-    author: "Alya Wedding",
-    handle: "@alyawedding",
-    createdAt: "5 jam lalu",
-    category: "Pernikahan",
-    body: "Terima kasih sudah mempercayakan hari spesial ini kepada kami. Semoga setiap momennya selalu menjadi kenangan baik untuk keluarga.",
-    artwork: "wedding",
-    likes: 856,
-    dislikes: 4,
-    comments: 26,
-    imageCount: 4,
-    isFollowing: true,
-    isNearby: true,
-    isPromotion: false,
-  },
-  {
-    id: "dapur-rasa-1",
-    author: "Dapur Rasa Catering",
-    handle: "@dapurrasa",
-    createdAt: "Kemarin",
-    category: "Katering",
-    body: "Menu prasmanan keluarga yang paling sering dipesan kembali hadir. Cocok untuk acara hangat bersama orang-orang terdekat.",
-    artwork: "catering",
-    likes: 612,
-    dislikes: 3,
-    comments: 94,
-    imageCount: 2,
-    isFollowing: false,
-    isNearby: false,
-    isPromotion: true,
-  },
-  {
-    id: "mawar-decor-1",
-    author: "Mawar Decor",
-    handle: "@mawardecor",
-    createdAt: "2 hari lalu",
-    category: "Dekorasi",
-    body: "Sedikit sentuhan bunga dan warna hangat bisa membuat ruang sederhana terasa lebih akrab. Ini salah satu palet favorit kami.",
-    artwork: "decor",
-    likes: 642,
-    dislikes: 3,
-    comments: 12,
-    imageCount: 2,
-    isFollowing: false,
-    isNearby: true,
-    isPromotion: false,
-  },
-  {
-    id: "nada-di-hati-1",
-    author: "Nada di Hati",
-    handle: "@nadadihati",
-    createdAt: "3 hari lalu",
-    category: "Musik & hiburan",
-    body: "Musik akustik yang lembut untuk menemani momen penting. Bisa disesuaikan dengan suasana dan alur acara.",
-    artwork: "music",
-    likes: 381,
-    dislikes: 1,
-    comments: 9,
-    imageCount: 1,
-    isFollowing: true,
-    isNearby: false,
-    isPromotion: false,
-  },
-  ...PROFILE_POSTS,
-];
-
-function artworkForCategory(category: string): PostArtwork {
-  if (category === "Pernikahan" || category === "Ulang tahun") return "wedding";
-  if (category === "Katering") return "catering";
-  if (category === "Musik & hiburan") return "music";
-  if (category === "Fotografi") return "photography";
-  return "decor";
-}
-
 export function PostsPage() {
   const { query, setQuery, setSubPageHeader } = useGlobalSearch();
   const searchParams = useSearchParams();
   const categoryParam = searchParams.get("category") ?? "";
   const selectedPostId = searchParams.get("post");
-  const [posts, setPosts] = useState(INITIAL_POSTS);
+  const [posts, setPosts] = useState<FeedPostData[]>([]);
+  const [detailPost, setDetailPost] = useState<FeedPostData | null>(null);
+  const [connectionState, setConnectionState] = useState<{
+    followers: ConnectionAccount[];
+    following: ConnectionAccount[];
+    error: string;
+  }>({ followers: [], following: [], error: "" });
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [isCreatingPost, setIsCreatingPost] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [reload, setReload] = useState(0);
   const [exploreFilter, setExploreFilter] = useState<ExploreFilter>("Semua");
   const [selectedCategories, setSelectedCategories] = useState<CategoryFilter[]>(
     () => {
@@ -212,24 +117,83 @@ export function PostsPage() {
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   const [draftBody, setDraftBody] = useState("");
   const [draftCategory, setDraftCategory] = useState<string>(POST_CATEGORIES[0]);
-  const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>([]);
-  const [trackedPostId, setTrackedPostId] = useState<string | null>(null);
-  const selectedPost = posts.find((post) => post.id === selectedPostId) ?? null;
+  const selectedPost =
+    posts.find((post) => post.id === selectedPostId) ??
+    (detailPost?.id === selectedPostId ? detailPost : null);
   const activeFilterLabel =
     selectedCategories.length > 1
       ? "Custom"
       : selectedCategories[0] ?? exploreFilter;
   const sortLabel = sortOrder === "newest" ? "Terbaru" : "Terlama";
-  if (selectedPost && selectedPost.id !== trackedPostId) {
-    setTrackedPostId(selectedPost.id);
-    setRecentlyViewedIds((current) => [
-      selectedPost.id,
-      ...current.filter((id) => id !== selectedPost.id),
-    ].slice(0, 5));
-  }
-  const recentlyViewedPosts = recentlyViewedIds
-    .map((id) => posts.find((post) => post.id === id))
-    .filter((post): post is FeedPostData => post !== undefined);
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      getConnections("followers", controller.signal),
+      getConnections("following", controller.signal),
+    ])
+      .then(([followers, following]) => {
+        setConnectionState({ followers, following, error: "" });
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setConnectionState({
+          followers: [],
+          following: [],
+          error: error instanceof Error ? error.message : "Koneksi belum dapat dimuat.",
+        });
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setIsLoading(true);
+      setLoadError("");
+      getPosts(
+        {
+          tab: feedTab,
+          sort: exploreFilter === "Populer" ? "popular" : sortOrder,
+          filter:
+            exploreFilter === "Promo"
+              ? "promo"
+              : exploreFilter === "Terdekat"
+                ? "nearby"
+                : "all",
+          search: query.trim(),
+          categories: selectedCategories,
+        },
+        controller.signal,
+      )
+        .then(setPosts)
+        .catch((error: unknown) => {
+          if (error instanceof Error && error.name === "AbortError") return;
+          setLoadError(error instanceof Error ? error.message : "Postingan gagal dimuat.");
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setIsLoading(false);
+        });
+    }, query.trim() ? 250 : 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [exploreFilter, feedTab, query, reload, selectedCategories, sortOrder]);
+
+  useEffect(() => {
+    if (!selectedPostId || posts.some((post) => post.id === selectedPostId)) {
+      return;
+    }
+    const controller = new AbortController();
+    getPost(selectedPostId, controller.signal)
+      .then(setDetailPost)
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setLoadError(error instanceof Error ? error.message : "Postingan gagal dimuat.");
+      });
+    return () => controller.abort();
+  }, [posts, selectedPostId]);
 
   useEffect(() => {
     if (!selectedPost) {
@@ -244,33 +208,7 @@ export function PostsPage() {
     });
   }, [selectedPost, setSubPageHeader]);
 
-  const visiblePosts = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase("id");
-
-    return posts.filter((post) => {
-      const matchesFeed = feedTab === "for-you" || post.isFollowing;
-      const matchesQuery =
-        !term ||
-        `${post.author} ${post.handle} ${post.category} ${post.body}`
-          .toLocaleLowerCase("id")
-          .includes(term);
-      const matchesExplore =
-        exploreFilter === "Semua" ||
-        exploreFilter === "Populer" ||
-        (exploreFilter === "Terdekat" && post.isNearby) ||
-        (exploreFilter === "Promo" && post.isPromotion);
-      const matchesCategory =
-        selectedCategories.length === 0 ||
-        selectedCategories.some((category) => category === post.category);
-
-      return matchesFeed && matchesQuery && matchesExplore && matchesCategory;
-    }).sort((first, second) => {
-      if (exploreFilter === "Populer") return second.likes - first.likes;
-      return sortOrder === "newest"
-        ? posts.indexOf(first) - posts.indexOf(second)
-        : posts.indexOf(second) - posts.indexOf(first);
-    });
-  }, [exploreFilter, feedTab, posts, query, selectedCategories, sortOrder]);
+  const visiblePosts = posts;
   const isUnfilteredFollowingEmpty =
     feedTab === "following" &&
     visiblePosts.length === 0 &&
@@ -295,35 +233,29 @@ export function PostsPage() {
     toggleCategory(topic);
   }
 
-  function createPost(event: FormEvent<HTMLFormElement>) {
+  async function createPost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = draftBody.trim();
-    if (!body) return;
+    if (!body || isCreatingPost) return;
 
-    const post: FeedPostData = {
-      id: `post-${Date.now()}`,
-      author: "Sahabat Narakarsa",
-      handle: "@sahabat",
-      createdAt: "Baru saja",
-      category: draftCategory,
-      body,
-      artwork: artworkForCategory(draftCategory),
-      likes: 0,
-      dislikes: 0,
-      comments: 0,
-      imageCount: 0,
-      isFollowing: false,
-      isNearby: false,
-      isPromotion: false,
-    };
-
-    setPosts((current) => [post, ...current]);
+    setIsCreatingPost(true);
+    setCreateError("");
+    try {
+      await createPostRequest({ category: draftCategory, content: body });
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : "Postingan gagal dibagikan.");
+      setIsCreatingPost(false);
+      return;
+    }
     setExploreFilter("Semua");
     setSelectedCategories([]);
     setSortOrder("newest");
+    setFeedTab("for-you");
     setQuery("");
     setDraftBody("");
     setIsComposerOpen(false);
+    setIsCreatingPost(false);
+    setReload((value) => value + 1);
   }
 
   return (
@@ -331,7 +263,25 @@ export function PostsPage() {
       <div>
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,320px)]">
           <section aria-label={selectedPost ? "Detail postingan" : "Feed postingan"} className="min-w-0">
-            {selectedPost ? (
+            {selectedPostId && !selectedPost ? (
+              loadError ? (
+                <EmptyState
+                  title="Postingan belum dapat dimuat"
+                  description={loadError}
+                  actionLabel="Coba lagi"
+                  onAction={() => {
+                    setLoadError("");
+                    setDetailPost(null);
+                    setReload((value) => value + 1);
+                  }}
+                />
+              ) : (
+                <div className="flex min-h-40 items-center justify-center gap-2 text-sm text-on-surface-muted">
+                  <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+                  Memuat postingan...
+                </div>
+              )
+            ) : selectedPost ? (
               <PostDetailView key={selectedPost.id} post={selectedPost} />
             ) : (
               <>
@@ -415,7 +365,23 @@ export function PostsPage() {
                 </div>
 
                 <div className="space-y-3" aria-live="polite">
-                  {visiblePosts.length > 0 ? (
+                  {isLoading ? (
+                    <div className="flex min-h-40 items-center justify-center gap-2 text-sm text-on-surface-muted">
+                      <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+                      Memuat postingan...
+                    </div>
+                  ) : loadError ? (
+                    <div className="rounded-2xl border border-danger/20 bg-danger/5 p-5">
+                      <p role="alert" className="text-sm text-danger">{loadError}</p>
+                      <button
+                        type="button"
+                        onClick={() => setReload((value) => value + 1)}
+                        className="mt-3 text-sm font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        Coba lagi
+                      </button>
+                    </div>
+                  ) : visiblePosts.length > 0 ? (
                     visiblePosts.map((post) => (
                       <FeedPostCard key={post.id} post={post} compact={isCompactView} />
                     ))
@@ -451,8 +417,10 @@ export function PostsPage() {
 
           <PostsCommunitySidebar
             posts={posts}
-            recentlyViewedPosts={recentlyViewedPosts}
             onTopicChange={handleSidebarTopicChange}
+            followers={connectionState.followers}
+            following={connectionState.following}
+            connectionError={connectionState.error}
           />
         </div>
       </div>
@@ -569,6 +537,9 @@ export function PostsPage() {
             maxLength={500}
             onChange={(event) => setDraftBody(event.target.value)}
           />
+          {createError && (
+            <p className="text-sm text-danger" role="alert">{createError}</p>
+          )}
           <label className="block space-y-1.5">
             <span className="block px-1 text-xs font-medium text-on-surface-muted">
               Kategori
@@ -596,8 +567,8 @@ export function PostsPage() {
               >
                 Batal
               </Button>
-              <Button type="submit" disabled={!draftBody.trim()}>
-                Bagikan
+              <Button type="submit" disabled={!draftBody.trim() || isCreatingPost}>
+                {isCreatingPost ? "Membagikan..." : "Bagikan"}
               </Button>
             </div>
           </div>

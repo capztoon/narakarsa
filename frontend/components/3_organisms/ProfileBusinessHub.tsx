@@ -18,7 +18,7 @@ import {
   Share2,
   Star,
 } from "lucide-react";
-import { Badge, Button, Card, Select, Switch } from "@/components/1_atoms";
+import { Badge, Button, Card, Select, Spinner, Switch } from "@/components/1_atoms";
 import {
   BottomDrawer,
   EmptyState,
@@ -26,21 +26,17 @@ import {
   ProfileServiceCard,
   ProfileStat,
 } from "@/components/2_molecules";
-import {
-  PROFILE_POSTS,
-  PROFILE_SERVICES,
-  type BusinessProfilePost,
-  type ProfileData,
-} from "@/lib/profile-data";
+import type { BusinessProfilePost, ProfileData } from "@/lib/profile-data";
 import { cn } from "@/lib/utils";
 import { useSnackbar } from "@/components/4_templates/SnackbarContext";
+import { getPosts } from "@/services/post.service";
 import { ProfileIdentityCard } from "./ProfileIdentityCard";
 
 type BusinessTab = "catalog" | "posts" | "info" | "about";
 type PostSourceFilter = BusinessProfilePost["source"];
 type ExploreFilter = "Semua" | "Populer" | "Terdekat";
 type FeedSort = "newest" | "oldest";
-type BusinessAvailability = "busy" | "free" | "closed";
+type BusinessAvailability = "open" | "closed";
 interface ProfileImageResponse {
   username: string | null;
   avatarUrl: string | null;
@@ -61,8 +57,7 @@ const BUSINESS_AVAILABILITY_OPTIONS: {
   value: BusinessAvailability;
   label: string;
 }[] = [
-  { value: "busy", label: "Buka • Sibuk" },
-  { value: "free", label: "Buka • Senggang" },
+  { value: "open", label: "Buka" },
   { value: "closed", label: "Tutup" },
 ];
 
@@ -76,7 +71,6 @@ const BUSINESS_TABS: { id: BusinessTab; label: string }[] = [
 const POST_SOURCE_OPTIONS: { value: PostSourceFilter; label: string }[] = [
   { value: "business", label: "Postinganmu" },
   { value: "review", label: "Ulasan" },
-  { value: "vendor", label: "Vendor lain" },
 ];
 
 const EXPLORE_FILTERS: ExploreFilter[] = ["Semua", "Populer", "Terdekat"];
@@ -93,7 +87,9 @@ export function ProfileBusinessHub({
   const [activeTab, setActiveTab] = useState<BusinessTab>("catalog");
   const [isEditing, setIsEditing] = useState(false);
   const [bio, setBio] = useState(profile.bio);
-  const [availability, setAvailability] = useState<BusinessAvailability>("free");
+  const [availability, setAvailability] = useState<BusinessAvailability>(
+    profile.isOpen ? "open" : "closed",
+  );
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [isProfileOwner, setIsProfileOwner] = useState(false);
@@ -102,6 +98,12 @@ export function ProfileBusinessHub({
   const [sortOrder, setSortOrder] = useState<FeedSort>("newest");
   const [isCompactView, setIsCompactView] = useState(false);
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
+  const [postState, setPostState] = useState<{
+    username: string;
+    isLoading: boolean;
+    posts: Awaited<ReturnType<typeof getPosts>>;
+    error: string;
+  }>({ username: "", isLoading: true, posts: [], error: "" });
   const { showSnackbar } = useSnackbar();
 
   useEffect(() => {
@@ -155,18 +157,39 @@ export function ProfileBusinessHub({
     };
   }, [profile.username, showSnackbar]);
 
+  useEffect(() => {
+    let active = true;
+    getPosts({ author: profile.username })
+      .then((posts) => {
+        if (active) {
+          setPostState({ username: profile.username, isLoading: false, posts, error: "" });
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setPostState({
+            username: profile.username,
+            isLoading: false,
+            posts: [],
+            error: error instanceof Error ? error.message : "Postingan belum dapat dimuat.",
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [profile.username]);
+
+  const isLoadingPosts = postState.username !== profile.username || postState.isLoading;
+  const postLoadError = postState.username === profile.username ? postState.error : "";
   const profilePosts = useMemo(
     () =>
-      PROFILE_POSTS.map((post) =>
-        post.source === "business"
-          ? {
-              ...post,
-              author: profile.businessName,
-              handle: `@${profile.username}`,
-            }
-          : post,
-      ),
-    [profile.businessName, profile.username],
+      (postState.username === profile.username ? postState.posts : []).map((post) => ({
+        ...post,
+        source: post.postType === "REVIEW" ? "review" as const : "business" as const,
+        ...(post.rating === null ? {} : { rating: post.rating }),
+      })),
+    [postState.posts, postState.username, profile.username],
   );
   const visiblePosts = useMemo(() => {
     let result = profilePosts.filter((post) => post.source === postSourceFilter);
@@ -185,11 +208,75 @@ export function ProfileBusinessHub({
   const availabilityDotClass =
     availability === "closed"
       ? "bg-slate-400"
-      : availability === "busy"
-        ? "bg-amber-500"
-        : "bg-emerald-500";
-  const availabilityWidthClass =
-    availability === "closed" ? "w-28" : availability === "busy" ? "w-36" : "w-44";
+      : "bg-emerald-500";
+  const availabilityWidthClass = availability === "closed" ? "w-28" : "w-32";
+
+  async function updateAvailability(value: BusinessAvailability) {
+    try {
+      const response = await fetch(
+        `/api/public-profiles/${encodeURIComponent(profile.username)}/availability`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isOpen: value === "open" }),
+          cache: "no-store",
+        },
+      );
+      const body: unknown = await response.json().catch(() => undefined);
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "error" in body && typeof body.error === "string"
+            ? body.error
+            : "Status bisnis belum dapat diperbarui.";
+        throw new Error(message);
+      }
+      if (!body || typeof body !== "object" || !("isOpen" in body) || typeof body.isOpen !== "boolean") {
+        throw new Error("Respons status bisnis tidak sesuai.");
+      }
+      setAvailability(body.isOpen ? "open" : "closed");
+    } catch (error) {
+      showSnackbar(
+        error instanceof Error ? error.message : "Status bisnis belum dapat diperbarui.",
+        { variant: "error", appearance: "solid" },
+      );
+    }
+  }
+
+  async function saveProfileDescription() {
+    try {
+      const response = await fetch(
+        `/api/public-profiles/${encodeURIComponent(profile.username)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bio }),
+          cache: "no-store",
+        },
+      );
+      const body: unknown = await response.json().catch(() => undefined);
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "error" in body && typeof body.error === "string"
+            ? body.error
+            : "Deskripsi bisnis belum dapat disimpan.";
+        throw new Error(message);
+      }
+      if (!body || typeof body !== "object" || !("bio" in body) || typeof body.bio !== "string") {
+        throw new Error("Respons deskripsi bisnis tidak sesuai.");
+      }
+      setBio(body.bio);
+      setIsEditing(false);
+      showSnackbar("Deskripsi bisnis berhasil disimpan.", {
+        variant: "success",
+        appearance: "solid",
+      });
+    } catch (error) {
+      showSnackbar(
+        error instanceof Error ? error.message : "Deskripsi bisnis belum dapat disimpan.",
+        { variant: "error", appearance: "solid" },
+      );
+    }
+  }
 
   async function handleImageChange(
     file: File,
@@ -318,7 +405,11 @@ export function ProfileBusinessHub({
         aria-label="Status ketersediaan bisnis"
         options={BUSINESS_AVAILABILITY_OPTIONS}
         value={availability}
-        onValueChange={setAvailability}
+        onValueChange={(value) => {
+          if (value === "open" || value === "closed") {
+            void updateAvailability(value);
+          }
+        }}
         className="h-8 justify-center rounded-full border-0 bg-transparent pl-6 pr-2 text-xs whitespace-nowrap hover:bg-surface"
       />
     </div>
@@ -347,7 +438,11 @@ export function ProfileBusinessHub({
             ? (file) => void handleImageChange(file, "cover", setCoverPreview, "Foto sampul")
             : undefined
         }
-        statusControl={availabilityControl}
+        statusControl={isProfileOwner ? availabilityControl : (
+          <Badge variant="blue" className="rounded-full">
+            {profile.isOpen ? "Buka" : "Tutup"}
+          </Badge>
+        )}
         secondaryAction={
           <div className="flex w-full gap-2 sm:w-auto">
             <Button
@@ -382,14 +477,18 @@ export function ProfileBusinessHub({
             <Pencil className="size-4" aria-hidden="true" />
           )
         }
-        onAction={() => {
-          if (isEditing) {
-            setIsEditing(false);
-          } else {
-            setIsEditing(true);
-            setActiveTab("about");
-          }
-        }}
+        onAction={
+          isProfileOwner
+            ? () => {
+                if (isEditing) {
+                  void saveProfileDescription();
+                } else {
+                  setIsEditing(true);
+                  setActiveTab("about");
+                }
+              }
+            : undefined
+        }
       />
 
       <nav
@@ -424,9 +523,15 @@ export function ProfileBusinessHub({
       >
         {activeTab === "catalog" && (
           <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {PROFILE_SERVICES.map((service) => (
-              <ProfileServiceCard key={service.name} service={service} />
+            {profile.services.map((service) => (
+              <ProfileServiceCard key={service.id} service={service} />
             ))}
+            {profile.services.length === 0 && (
+              <EmptyState
+                title="Katalog belum tersedia"
+                description="Vendor ini belum menambahkan layanan ke katalog."
+              />
+            )}
           </div>
         )}
 
@@ -473,26 +578,26 @@ export function ProfileBusinessHub({
               </Button>
             </div>
 
-            {visiblePosts.length > 0 ? (
+            {isLoadingPosts ? (
+              <div className="flex items-center justify-center gap-2 py-8 text-sm text-on-surface-muted" role="status">
+                <Spinner />
+                Memuat postingan...
+              </div>
+            ) : postLoadError ? (
+              <EmptyState title="Postingan belum dapat dimuat" description={postLoadError} />
+            ) : visiblePosts.length > 0 ? (
               <div className="min-w-0 space-y-4" aria-live="polite">
                 {visiblePosts.map((post) => (
                   <div key={post.id} className="min-w-0">
-                    {(post.rating !== undefined || post.taggedVendor) && (
+                    {post.rating !== null && (
                       <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
-                        {post.rating !== undefined && (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-on-surface">
-                            <Star
-                              className="size-3.5 fill-current text-amber-500"
-                              aria-hidden="true"
-                            />
-                            {post.rating.toFixed(1)}
-                          </span>
-                        )}
-                        {post.taggedVendor && (
-                          <span className="min-w-0 break-words text-xs text-on-surface-muted">
-                            Menandai {post.taggedVendor}
-                          </span>
-                        )}
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-on-surface">
+                          <Star
+                            className="size-3.5 fill-current text-amber-500"
+                            aria-hidden="true"
+                          />
+                          {post.rating.toFixed(1)}
+                        </span>
                       </div>
                     )}
                     <FeedPostCard post={post} compact={isCompactView} />
@@ -537,26 +642,34 @@ export function ProfileBusinessHub({
                 {profile.location}
               </p>
               <p className="text-xs leading-relaxed text-on-surface-muted">
-                Profil demo ini hanya menampilkan area layanan.
+                Area layanan vendor yang terdaftar.
               </p>
             </Card>
 
             <Card variant="outlined" className="min-w-0 space-y-3 p-4 sm:p-5">
               <h2 className="text-sm font-semibold text-on-surface">Kontak</h2>
-              <a
-                href={`mailto:${profile.email}`}
-                className="flex min-w-0 items-start gap-2 text-sm text-on-surface-muted hover:text-primary"
-              >
-                <Mail className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span className="break-all">{profile.email}</span>
-              </a>
-              <a
-                href={`tel:${profile.phone.replace(/[^\d+]/g, "")}`}
-                className="flex min-w-0 items-start gap-2 text-sm text-on-surface-muted hover:text-primary"
-              >
-                <Phone className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span className="break-words">{profile.phone}</span>
-              </a>
+              {profile.email ? (
+                <a
+                  href={`mailto:${profile.email}`}
+                  className="flex min-w-0 items-start gap-2 text-sm text-on-surface-muted hover:text-primary"
+                >
+                  <Mail className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="break-all">{profile.email}</span>
+                </a>
+              ) : (
+                <p className="text-sm text-on-surface-muted">Email bisnis belum tersedia.</p>
+              )}
+              {profile.phone ? (
+                <a
+                  href={`tel:${profile.phone.replace(/[^\d+]/g, "")}`}
+                  className="flex min-w-0 items-start gap-2 text-sm text-on-surface-muted hover:text-primary"
+                >
+                  <Phone className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="break-words">{profile.phone}</span>
+                </a>
+              ) : (
+                <p className="text-sm text-on-surface-muted">Telepon bisnis belum tersedia.</p>
+              )}
             </Card>
 
             <Card variant="outlined" className="min-w-0 space-y-3 p-4 sm:p-5">
@@ -625,7 +738,7 @@ export function ProfileBusinessHub({
                   </p>
                   <p className="flex min-w-0 items-center gap-2 text-sm text-on-surface-muted">
                     <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span>{PROFILE_SERVICES.length} layanan tersedia di katalog</span>
+                    <span>{profile.services.length} layanan tersedia di katalog</span>
                   </p>
                 </div>
               </Card>

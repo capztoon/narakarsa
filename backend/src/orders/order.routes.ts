@@ -15,8 +15,11 @@ export const orderRouter = Router();
 type CustomerResult =
   | { userId: string }
   | { status: number; error: string };
+type AuthenticatedUserResult =
+  | { userId: string; role: string }
+  | { status: number; error: string };
 
-async function getCustomer(request: Request): Promise<CustomerResult> {
+async function getAuthenticatedUser(request: Request): Promise<AuthenticatedUserResult> {
   const token = request.header("authorization")?.match(/^Bearer ([^\s]+)$/)?.[1];
   if (!token) return { status: 401, error: "Authentication required" };
 
@@ -45,10 +48,16 @@ async function getCustomer(request: Request): Promise<CustomerResult> {
   if (!user || user.is_active === false) {
     return { status: 404, error: "User profile not found" };
   }
-  if (user.roles.name !== "CUSTOMER") {
+  return { userId: user.id, role: user.roles.name };
+}
+
+async function getCustomer(request: Request): Promise<CustomerResult> {
+  const user = await getAuthenticatedUser(request);
+  if ("status" in user) return user;
+  if (user.role !== "CUSTOMER") {
     return { status: 403, error: "Only customer accounts can create orders" };
   }
-  return { userId: user.id };
+  return { userId: user.userId };
 }
 
 function sendCustomerError(
@@ -111,6 +120,16 @@ orderRouter.get("/event-types", async (request, response) => {
   });
   response.setHeader("Cache-Control", "no-store");
   response.json({ eventTypes });
+});
+
+orderRouter.get("/categories", async (request, response) => {
+  const categories = await prisma.categories.findMany({
+    where: { services: { some: { is_active: true } } },
+    orderBy: { name: "asc" },
+    select: { name: true, slug: true },
+  });
+  response.setHeader("Cache-Control", "no-store");
+  response.json({ categories });
 });
 
 orderRouter.get("/vendors", async (request, response) => {
@@ -300,19 +319,27 @@ orderRouter.get("/payment-methods", async (request, response) => {
 });
 
 orderRouter.get("/mine", async (request, response) => {
-  const customer = await getCustomer(request);
-  if (!("userId" in customer)) {
-    sendCustomerError(customer, response);
+  const viewer = await getAuthenticatedUser(request);
+  if ("status" in viewer) {
+    sendCustomerError(viewer, response);
+    return;
+  }
+  if (viewer.role !== "CUSTOMER" && viewer.role !== "VENDOR") {
+    response.status(403).json({ error: "This account cannot view orders" });
     return;
   }
 
   const orders = await prisma.service_orders.findMany({
-    where: { customer_id: customer.userId },
+    where:
+      viewer.role === "VENDOR"
+        ? { vendors: { owner_user_id: viewer.userId } }
+        : { customer_id: viewer.userId },
     orderBy: { created_at: "desc" },
     take: 100,
     include: {
       services: { select: { name: true } },
       vendors: { select: { business_name: true } },
+      users: { select: { name: true } },
       order_statuses: { select: { code: true } },
       order_checkouts: { select: { event_data: true } },
       payments: {
@@ -348,7 +375,7 @@ orderRouter.get("/mine", async (request, response) => {
         id: order.order_number,
         eventName: getJsonString(eventData, "eventName") || "Acara",
         serviceName: order.services.name,
-        otherParty: order.vendors.business_name,
+        otherParty: viewer.role === "VENDOR" ? order.users.name : order.vendors.business_name,
         date: `${order.event_date.toISOString().slice(0, 10)}${eventTime ? ` · ${eventTime}` : ""}`,
         location:
           getJsonString(fulfillment, "deliveryAddress") ||
@@ -401,6 +428,7 @@ orderRouter.post("/checkout", async (request, response) => {
         id: true,
         vendor_id: true,
         name: true,
+        vendors: { select: { owner_user_id: true } },
         base_price: true,
         price_type: true,
         item_type: true,
@@ -532,6 +560,15 @@ orderRouter.post("/checkout", async (request, response) => {
           payment_method_id: paymentMethod.id,
           payment_status_id: paymentStatus.id,
           amount: totalPrice,
+        },
+      });
+      await transaction.notifications.create({
+        data: {
+          user_id: service.vendors.owner_user_id,
+          actor_id: customer.userId,
+          type: "ORDER_CREATED",
+          title: `Pesanan baru untuk ${service.name}`,
+          detail: `Nomor pesanan ${order.order_number}.`,
         },
       });
       orders.push({

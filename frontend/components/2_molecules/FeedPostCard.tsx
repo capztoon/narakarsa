@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Avatar, Card } from "../1_atoms";
+import { Avatar, Button, Card } from "../1_atoms";
 import { CompactPostCard } from "./CompactPostCard";
 import { PostActionBar } from "./PostActionBar";
 import { ImageCarousel } from "./ImageCarousel";
 import { PostBadges } from "./PostBadges";
 import { PostOverflowMenu } from "./PostOverflowMenu";
 import { MarkdownText } from "./MarkdownText";
+import { usePostInteractions } from "@/components/4_templates/usePostInteractions";
+import { followAccount, unfollowAccount } from "@/services/connection.service";
 
 export type PostArtwork = "wedding" | "decor" | "catering" | "music" | "photography";
 
@@ -25,9 +27,16 @@ export interface FeedPostData {
   dislikes?: number;
   comments: number;
   imageCount: number;
+  images: string[];
   isFollowing: boolean;
   isNearby: boolean;
   isPromotion: boolean;
+  isLiked: boolean;
+  isDisliked: boolean;
+  isSaved: boolean;
+  canFollow: boolean;
+  postType: "REVIEW" | "PROMO" | "SHOWCASE";
+  rating: number | null;
 }
 
 export function FeedPostCard({
@@ -38,14 +47,14 @@ export function FeedPostCard({
   compact?: boolean;
 }) {
   const router = useRouter();
-  const [isLiked, setIsLiked] = useState(false);
-  const [isDisliked, setIsDisliked] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
   const [shareMessage, setShareMessage] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [isTextOverflowing, setIsTextOverflowing] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(post.isFollowing);
+  const [isFollowPending, setIsFollowPending] = useState(false);
   const markdownRef = useRef<HTMLDivElement>(null);
+  const interactions = usePostInteractions(post);
 
   useEffect(() => {
     const element = markdownRef.current;
@@ -60,6 +69,7 @@ export function FeedPostCard({
     resizeObserver.observe(element);
     return () => resizeObserver.disconnect();
   }, [post.body]);
+
   async function sharePost() {
     if (!navigator.clipboard?.writeText) {
       setShareMessage("Browser ini tidak mendukung salin tautan.");
@@ -76,6 +86,27 @@ export function FeedPostCard({
     }
   }
 
+  async function toggleFollow() {
+    if (isFollowPending) return;
+    setIsFollowPending(true);
+    setActionMessage("");
+    try {
+      const username = post.handle.replace(/^@/, "");
+      if (isFollowing) {
+        await unfollowAccount(username);
+      } else {
+        await followAccount(username);
+      }
+      setIsFollowing(!isFollowing);
+    } catch (error) {
+      setActionMessage(
+        error instanceof Error ? error.message : "Status mengikuti belum dapat diperbarui.",
+      );
+    } finally {
+      setIsFollowPending(false);
+    }
+  }
+
   if (isHidden) return null;
 
   if (compact) {
@@ -88,11 +119,20 @@ export function FeedPostCard({
         category={post.category}
         isPromotion={post.isPromotion}
         body={post.body}
-        likes={post.likes}
-        dislikes={post.dislikes ?? 0}
+        likes={interactions.likes}
+        dislikes={interactions.dislikes}
         comments={post.comments}
         imageCount={post.imageCount}
+        images={post.images}
         artwork={post.artwork}
+        isLiked={interactions.isLiked}
+        isDisliked={interactions.isDisliked}
+        isSaved={interactions.isSaved}
+        isPending={interactions.isPending}
+        interactionError={interactions.error}
+        onLike={() => void interactions.toggleReaction("LIKE")}
+        onDislike={() => void interactions.toggleReaction("DISLIKE")}
+        onToggleSaved={() => void interactions.toggleSaved()}
       />
     );
   }
@@ -132,9 +172,21 @@ export function FeedPostCard({
             </Link>
             <PostBadges category={post.category} isPromotion={post.isPromotion} />
           </div>
+          {post.canFollow && (
+            <Button
+              type="button"
+              size="sm"
+              variant={isFollowing ? "text" : "outlined"}
+              disabled={isFollowPending}
+              onClick={() => void toggleFollow()}
+              className="shrink-0"
+            >
+              {isFollowPending ? "..." : isFollowing ? "Mengikuti" : "Ikuti"}
+            </Button>
+          )}
           <PostOverflowMenu
-            isSaved={isSaved}
-            onToggleSaved={() => setIsSaved((saved) => !saved)}
+            isSaved={interactions.isSaved}
+            onToggleSaved={() => void interactions.toggleSaved()}
             onCopyLink={sharePost}
             onReport={() => setActionMessage("Fitur laporan belum tersedia.")}
             onHide={() => setIsHidden(true)}
@@ -164,28 +216,28 @@ export function FeedPostCard({
           artwork={post.artwork}
           category={post.category}
           imageCount={post.imageCount}
-          href={`/posts?post=${encodeURIComponent(post.id)}`}
+          imageUrls={post.images}
           imageGalleryHref={`/posts-images/${encodeURIComponent(post.id)}?artwork=${post.artwork}&count=${post.imageCount}`}
         />
 
         <PostActionBar
-          likes={post.likes}
-          dislikes={post.dislikes ?? 0}
+          likes={interactions.likes}
+          dislikes={interactions.dislikes}
           comments={post.comments}
-          isLiked={isLiked}
-          isDisliked={isDisliked}
+          isLiked={interactions.isLiked}
+          isDisliked={interactions.isDisliked}
+          disabled={interactions.isPending}
           commentHref={`/posts?post=${encodeURIComponent(post.id)}`}
-          onLike={() => {
-            setIsLiked((liked) => !liked);
-            setIsDisliked(false);
-          }}
-          onDislike={() => {
-            setIsDisliked((disliked) => !disliked);
-            setIsLiked(false);
-          }}
+          onLike={() => void interactions.toggleReaction("LIKE")}
+          onDislike={() => void interactions.toggleReaction("DISLIKE")}
           onShare={sharePost}
         />
 
+        {interactions.error && (
+          <p className="mt-2 text-xs text-danger" role="alert">
+            {interactions.error}
+          </p>
+        )}
         {actionMessage && (
           <p className="mt-2 text-xs text-on-surface-muted" role="status">
             {actionMessage}

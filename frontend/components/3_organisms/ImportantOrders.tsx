@@ -19,9 +19,13 @@ export interface OrderItem {
 export function ImportantOrders({
   orders,
   query = "",
+  isLoading = false,
+  error = "",
 }: {
   orders: OrderItem[];
   query?: string;
+  isLoading?: boolean;
+  error?: string;
 }) {
   return (
     <div className="w-full min-w-0 max-w-full overflow-hidden px-0 lg:border-l lg:border-outline lg:pl-5">
@@ -33,7 +37,13 @@ export function ImportantOrders({
           </div>
         </div>
 
-        {orders.length === 0 ? (
+        {isLoading ? (
+          <p className="py-8 text-center text-sm text-on-surface-muted" role="status">
+            Memuat pesanan...
+          </p>
+        ) : error ? (
+          <EmptyState title="Pesanan belum dapat dimuat" description={error} />
+        ) : orders.length === 0 ? (
           <EmptyState
             title={query.trim() ? "Pesanan tidak ditemukan" : "Belum ada pesanan penting"}
             description={

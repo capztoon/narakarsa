@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { UserRoundCheck, UserRoundPlus } from "lucide-react";
-import { Avatar, Badge, Card } from "../1_atoms";
-import { FOLLOWERS, FOLLOWING, type ConnectionAccount } from "@/lib/connection-data";
+import { Card } from "../1_atoms";
 
 export const POST_TOPICS = [
   { value: "Semua", label: "Semua" },
@@ -19,34 +18,6 @@ export const POST_TOPICS = [
 ] as const;
 
 export type PostTopic = (typeof POST_TOPICS)[number]["value"];
-
-function CreatorLinks({
-  creators,
-}: {
-  creators: ConnectionAccount[];
-}) {
-  return (
-    <div className="mt-3 space-y-3">
-      {creators.map((creator) => (
-        <Link
-          key={creator.handle}
-          href={`/@${creator.handle}`}
-          className="flex min-w-0 items-center gap-2 rounded-xl p-1 transition hover:bg-surface-high"
-        >
-          <Avatar name={creator.name} size="sm" />
-          <span className="min-w-0">
-            <span className="block truncate text-xs font-medium text-on-surface">
-              {creator.name}
-            </span>
-            <span className="block truncate text-[11px] text-on-surface-muted">
-              {creator.category}
-            </span>
-          </span>
-        </Link>
-      ))}
-    </div>
-  );
-}
 
 export function MobileConnectionsMenu() {
   return (
@@ -103,25 +74,6 @@ export function PostsDiscoverySidebar({
           </div>
         </Card>
 
-        <Card variant="outlined" className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-on-surface">Pengikut</h2>
-            <Link href="/followers" className="text-xs font-medium text-black hover:underline">
-              Lihat semua <Badge className="ml-1 rounded-full">{FOLLOWERS.length}</Badge>
-            </Link>
-          </div>
-          <CreatorLinks creators={FOLLOWERS} />
-        </Card>
-
-        <Card variant="outlined" className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-on-surface">Akun yang diikuti</h2>
-            <Link href="/following" className="text-xs font-medium text-black hover:underline">
-              Lihat semua <Badge className="ml-1 rounded-full">{FOLLOWING.length}</Badge>
-            </Link>
-          </div>
-          <CreatorLinks creators={FOLLOWING} />
-        </Card>
       </div>
     </aside>
   );

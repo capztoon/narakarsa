@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/1_atoms";
 import { EmptyState } from "@/components/2_molecules";
 import {
@@ -10,85 +10,115 @@ import {
   NewsPromo,
   PopularPosts,
   QuickAccessTools,
-  type OrderItem,
 } from "@/components/3_organisms";
 import { useGlobalSearch } from "@/components/4_templates/GlobalSearchContext";
 import { useSession } from "@/components/4_templates/SessionContext";
+import { ORDER_STATUS_LABELS, type BoardOrder } from "@/lib/order-types";
+import { getMyOrders, getServiceCategories } from "@/services/order.service";
+import { getPosts } from "@/services/post.service";
 import { WelcomePage } from "./WelcomePage";
 
-const SERVICE_CATEGORIES: { name: string; href: string }[] = [
-  { name: "Pernikahan", href: "/posts?category=pernikahan" },
-  { name: "Ulang tahun", href: "/posts?category=ulang-tahun" },
-  { name: "Dekorasi", href: "/posts?category=dekorasi" },
-  { name: "Katering", href: "/posts?category=katering" },
-  { name: "Fotografi", href: "/posts?category=fotografi" },
-  { name: "Musik & hiburan", href: "/posts?category=musik" },
-];
-
-const SAMPLE_NEWS_PROMOS = [
-  {
-    id: "event-planning-tips",
-    title: "Tips merencanakan acara",
-    subtitle: "Susun kebutuhan dan tenggat agar persiapan lebih terarah.",
-  },
-  {
-    id: "vendor-promos",
-    title: "Promo dari vendor",
-    subtitle: "Pantau penawaran untuk berbagai kebutuhan acaramu.",
-  },
-];
-
-const SAMPLE_ORDERS: OrderItem[] = [
-  {
-    id: "wedding-alya-reza",
-    title: "Pernikahan Alya & Reza",
-    orderTime: "18 Des 2026 · 10.00",
-    username: "Alya Wedding",
-    metaLabel: "Konfirmasi vendor · 12 Des",
-    status: "Menunggu konfirmasi",
-    statusVariant: "warning",
-    isPinned: true,
-  },
-  {
-    id: "birthday-keisha",
-    title: "Ulang tahun Keisha",
-    orderTime: "20 Des 2026 · 16.00",
-    username: "Ruang Cerita",
-    metaLabel: "Persiapan acara · 15 Des",
-    status: "Dalam proses",
-    statusVariant: "blue",
-  },
-  {
-    id: "seminar-kreatif",
-    title: "Seminar Kreatif Bandung",
-    orderTime: "22 Des 2026 · 09.00",
-    username: "Kreasi Kita",
-    metaLabel: "Detail lokasi · 19 Des",
-    status: "Siap dijalankan",
-    statusVariant: "success",
-  },
-];
+function statusVariant(status: BoardOrder["status"]) {
+  if (status === "unconfirmed" || status === "finished") return "warning" as const;
+  if (status === "declined") return "danger" as const;
+  if (status === "fulfilled" || status === "delivered") return "success" as const;
+  return "blue" as const;
+}
 
 export function HomePage() {
   const { query } = useGlobalSearch();
   const { user } = useSession();
+  const userId = user?.id;
+  const [categoryState, setCategoryState] = useState({
+    categories: [] as { name: string; slug: string }[],
+    isLoading: true,
+    error: "",
+  });
+  const [orderState, setOrderState] = useState({
+    orders: [] as BoardOrder[],
+    isLoading: true,
+    error: "",
+  });
+  const [promoState, setPromoState] = useState({
+    posts: [] as Awaited<ReturnType<typeof getPosts>>,
+    isLoading: true,
+    error: "",
+  });
   const searchTerm = query.trim().toLocaleLowerCase("id");
 
-  const filteredCategories = useMemo(() => {
-    if (!searchTerm) return SERVICE_CATEGORIES;
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    getServiceCategories(controller.signal)
+      .then((categories) => {
+        setCategoryState({ categories, isLoading: false, error: "" });
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setCategoryState({
+          categories: [],
+          isLoading: false,
+          error: error instanceof Error ? error.message : "Kategori belum dapat dimuat.",
+        });
+      });
+    getMyOrders(controller.signal)
+      .then((orders) => {
+        setOrderState({ orders, isLoading: false, error: "" });
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setOrderState({
+          orders: [],
+          isLoading: false,
+          error: error instanceof Error ? error.message : "Pesanan belum dapat dimuat.",
+        });
+      });
+    getPosts({ filter: "promo" }, controller.signal)
+      .then((posts) => setPromoState({ posts, isLoading: false, error: "" }))
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setPromoState({
+          posts: [],
+          isLoading: false,
+          error: error instanceof Error ? error.message : "Promo belum dapat dimuat.",
+        });
+      });
+    return () => controller.abort();
+  }, [userId]);
 
-    return SERVICE_CATEGORIES.filter(({ name }) =>
-      name.toLocaleLowerCase("id").includes(searchTerm),
-    );
-  }, [searchTerm]);
+  const filteredCategories = useMemo(
+    () =>
+      categoryState.categories
+        .filter(({ name }) => !searchTerm || name.toLocaleLowerCase("id").includes(searchTerm))
+        .map(({ name, slug }) => ({
+          name,
+          href: `/posts?category=${encodeURIComponent(slug)}`,
+        })),
+    [categoryState.categories, searchTerm],
+  );
 
-  const filteredOrders = useMemo(() => {
-    if (!searchTerm) return SAMPLE_ORDERS;
-
-    return SAMPLE_ORDERS.filter(({ title, username, metaLabel, status }) =>
-      `${title} ${username} ${metaLabel} ${status}`.toLocaleLowerCase("id").includes(searchTerm),
-    );
-  }, [searchTerm]);
+  const orderItems = useMemo(
+    () =>
+      orderState.orders.map((order) => ({
+        id: order.id,
+        title: `${order.eventName} · ${order.serviceName}`,
+        orderTime: order.date,
+        username: order.otherParty,
+        metaLabel: `Pembayaran: ${order.paymentMethod}`,
+        status: ORDER_STATUS_LABELS[order.status],
+        statusVariant: statusVariant(order.status),
+      })),
+    [orderState.orders],
+  );
+  const filteredOrders = useMemo(
+    () =>
+      orderItems.filter(({ title, username, metaLabel, status }) =>
+        `${title} ${username} ${metaLabel} ${status}`
+          .toLocaleLowerCase("id")
+          .includes(searchTerm),
+      ),
+    [orderItems, searchTerm],
+  );
 
   if (!user) return <WelcomePage />;
 
@@ -105,8 +135,13 @@ export function HomePage() {
             >
               Kategori layanan
             </h2>
-
-            {filteredCategories.length > 0 ? (
+            {categoryState.isLoading ? (
+              <p className="text-sm text-on-surface-muted" role="status">
+                Memuat kategori...
+              </p>
+            ) : categoryState.error ? (
+              <EmptyState title="Kategori belum dapat dimuat" description={categoryState.error} />
+            ) : filteredCategories.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {filteredCategories.map(({ name, href }) => (
                   <Link
@@ -125,22 +160,34 @@ export function HomePage() {
               </div>
             ) : (
               <EmptyState
-                title="Kategori belum ditemukan"
-                description="Coba kata kunci lain, seperti dekorasi atau fotografi."
+                title={searchTerm ? "Kategori belum ditemukan" : "Belum ada kategori"}
+                description={
+                  searchTerm
+                    ? "Coba kata kunci lain."
+                    : "Kategori aktif akan muncul di sini."
+                }
               />
             )}
           </section>
 
-          <NewsPromo promos={SAMPLE_NEWS_PROMOS} />
-
+          <NewsPromo
+            promos={promoState.posts}
+            isLoading={promoState.isLoading}
+            error={promoState.error}
+          />
           <PopularPosts query={query} />
         </div>
 
         <aside className="order-1 w-full min-w-0 max-w-full overflow-hidden lg:sticky lg:top-6 lg:order-2">
-          <ImportantOrders orders={filteredOrders} query={query} />
+          <ImportantOrders
+            orders={filteredOrders}
+            query={query}
+            isLoading={orderState.isLoading}
+            error={orderState.error}
+          />
         </aside>
       </div>
-      <CreateFab label="Create"/>
+      <CreateFab label="Create" />
     </div>
   );
 }

@@ -30,6 +30,8 @@ export function ActivityCenter({
   selectionEnabled,
   selectionMode,
   query,
+  isLoading,
+  error,
   onSelectFilter,
   onSelectTab,
   onToggleSelectionMode,
@@ -52,6 +54,8 @@ export function ActivityCenter({
   selectionEnabled: boolean;
   selectionMode: "individual" | "all";
   query: string;
+  isLoading: boolean;
+  error: string;
   onSelectFilter: (filter: ActivityFilter) => void;
   onSelectTab: (tab: ActivityTab) => void;
   onToggleSelectionMode: (enabled: boolean) => void;
@@ -81,6 +85,11 @@ export function ActivityCenter({
   return (
     <>
     <section aria-label={title} className="min-w-0">
+        {error && (
+          <p className="m-3 rounded-xl border border-danger/20 bg-danger/5 p-3 text-sm text-danger" role="alert">
+            {error}
+          </p>
+        )}
         <div className="flex min-h-12 items-stretch border-b border-outline px-3 sm:px-4">
           <div
             className="flex min-w-0 flex-1 items-stretch gap-1 sm:gap-3"
@@ -186,7 +195,11 @@ export function ActivityCenter({
           </div>
         </div>
 
-        {visibleRecords.length > 0 ? (
+        {isLoading ? (
+          <p className="py-8 text-center text-sm text-on-surface-muted" role="status">
+            Memuat aktivitas...
+          </p>
+        ) : visibleRecords.length > 0 ? (
           <div>
             {visibleRecords.map((record) => (
               <ActivityItem
@@ -216,9 +229,6 @@ export function ActivityCenter({
             />
           </div>
         )}
-        <p className="mt-3 text-right text-xs text-on-surface-muted">
-          Contoh data · perubahan hanya tersimpan selama halaman ini terbuka
-        </p>
       </section>
       <BottomDrawer
         open={isFilterDrawerOpen}
@@ -248,12 +258,12 @@ export function ActivityCenter({
                 ))}
             </div>
           </fieldset>
-          {filters.some(({ value }) => ["system", "mentioned", "following"].includes(value)) && (
+          {filters.some(({ value }) => ["system", "following"].includes(value)) && (
             <fieldset>
               <legend className="mb-2 text-sm font-semibold text-on-surface">Jenis aktivitas</legend>
               <div className="flex flex-wrap gap-2">
                 {filters
-                  .filter(({ value }) => ["system", "mentioned", "following"].includes(value))
+                  .filter(({ value }) => ["system", "following"].includes(value))
                   .map(({ value, label }) => (
                     <FilterOption
                       key={value}
