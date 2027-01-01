@@ -37,7 +37,7 @@ The customer order flow is available at `/orders/new-order/event-type`. It proce
 
 Catalog-specific event fields are rendered from the `form_schema` JSON stored on each backend service. Apply the backend order workflow migration before using the order pages. Checkout records orders and pending payment selections; it does not process online payments.
 
-Address selection uses Leaflet and OpenStreetMap tiles, with manual address lookup through the public Nominatim service. No Google Maps billing account or API key is required. Nominatim is a community service with a strict usage policy (including a maximum of one request per second); address lookup is intentionally manual rather than autocomplete. For higher-traffic production use, configure a hosted geocoding provider or self-host one.
+Address selection uses Leaflet and OpenStreetMap tiles, with manual address search and reverse geocoding through Geoapify. Set `GEOAPIFY_API_KEY` in `frontend/.env` for local development and in the frontend deployment environment. The key is used only by the server-side `/api/geocoding` route and is never sent to the browser. Address search is manual rather than autocomplete. The map tiles continue to come from OpenStreetMap.
 
 ## Learn More
 

@@ -19,93 +19,75 @@ interface AddressMapPickerProps {
   onSelect: (selection: AddressMapSelection) => void;
 }
 
-interface NominatimPlace {
+interface AddressPlace {
   display_name: string;
   lat: number;
   lon: number;
-  address: Record<string, string>;
+  city: string;
+  postalCode: string;
 }
 
-const NOMINATIM_BASE_URL = "https://nominatim.openstreetmap.org";
-const NOMINATIM_MIN_INTERVAL_MS = 1100;
-let lastNominatimRequestAt = 0;
-
-function parseNominatimPlace(value: unknown): NominatimPlace | null {
+function parseAddressPlace(value: unknown): AddressPlace | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
-  const latitude = typeof record.lat === "string" ? Number(record.lat) : Number.NaN;
-  const longitude = typeof record.lon === "string" ? Number(record.lon) : Number.NaN;
+  const latitude = typeof record.lat === "number" ? record.lat : Number.NaN;
+  const longitude = typeof record.lon === "number" ? record.lon : Number.NaN;
   if (
     typeof record.display_name !== "string" ||
     !Number.isFinite(latitude) ||
-    !Number.isFinite(longitude)
+    !Number.isFinite(longitude) ||
+    typeof record.city !== "string" ||
+    typeof record.postalCode !== "string"
   ) {
     return null;
-  }
-
-  const addressValue = record.address;
-  const address: Record<string, string> = {};
-  if (addressValue && typeof addressValue === "object" && !Array.isArray(addressValue)) {
-    for (const [key, item] of Object.entries(addressValue)) {
-      if (typeof item === "string") address[key] = item;
-    }
   }
 
   return {
     display_name: record.display_name,
     lat: latitude,
     lon: longitude,
-    address,
+    city: record.city,
+    postalCode: record.postalCode,
   };
 }
 
-function toSelection(place: NominatimPlace): AddressMapSelection {
+function toSelection(place: AddressPlace): AddressMapSelection {
   return {
     fullAddress: place.display_name,
-    city:
-      place.address.city ??
-      place.address.town ??
-      place.address.village ??
-      place.address.municipality ??
-      place.address.county ??
-      place.address.state_district ??
-      place.address.state ??
-      "",
-    postalCode: place.address.postcode ?? "",
+    city: place.city,
+    postalCode: place.postalCode,
     latitude: place.lat,
     longitude: place.lon,
   };
 }
 
-async function requestNominatim(path: string, signal: AbortSignal): Promise<unknown> {
-  const waitMs = Math.max(
-    0,
-    NOMINATIM_MIN_INTERVAL_MS - (Date.now() - lastNominatimRequestAt),
-  );
-  if (waitMs > 0) {
-    await new Promise<void>((resolve) => window.setTimeout(resolve, waitMs));
-  }
-  if (signal.aborted) throw new DOMException("Request dibatalkan.", "AbortError");
-
-  lastNominatimRequestAt = Date.now();
-  const response = await fetch(`${NOMINATIM_BASE_URL}${path}`, {
-    headers: { "Accept-Language": "id" },
-    signal,
-  });
+async function requestGeocoding(
+  params: URLSearchParams,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const response = await fetch(`/api/geocoding?${params.toString()}`, { signal });
   if (response.status === 429) {
-    throw new Error("Pencarian sedang dibatasi. Tunggu sebentar sebelum mencoba lagi.");
+    throw new Error("Kuota pencarian alamat sedang habis. Coba lagi nanti.");
   }
   if (!response.ok) {
-    throw new Error("Layanan pencarian alamat sedang tidak tersedia. Coba lagi nanti.");
+    const body: unknown = await response.json();
+    const message =
+      body && typeof body === "object" && "error" in body &&
+      typeof body.error === "string"
+        ? body.error
+        : "Layanan pencarian alamat sedang tidak tersedia. Coba lagi nanti.";
+    throw new Error(message);
   }
   return response.json();
 }
 
-function toPlaceList(value: unknown): NominatimPlace[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map(parseNominatimPlace)
-    .filter((place): place is NominatimPlace => place !== null);
+function toPlaceList(value: unknown): AddressPlace[] {
+  if (!value || typeof value !== "object" || !("results" in value)) return [];
+  const results = value.results;
+  if (!Array.isArray(results)) return [];
+  return results
+    .map(parseAddressPlace)
+    .filter((place): place is AddressPlace => place !== null);
 }
 
 export function AddressMapPicker({
@@ -121,7 +103,7 @@ export function AddressMapPicker({
   const onCloseRef = useRef(onClose);
   const requestIdRef = useRef(0);
   const [query, setQuery] = useState("");
-  const [places, setPlaces] = useState<NominatimPlace[]>([]);
+  const [places, setPlaces] = useState<AddressPlace[]>([]);
   const [selection, setSelection] = useState<AddressMapSelection | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
@@ -141,14 +123,12 @@ export function AddressMapPicker({
 
       try {
         const params = new URLSearchParams({
-          format: "jsonv2",
+          type: "reverse",
           lat: latitude.toString(),
           lon: longitude.toString(),
-          zoom: "18",
-          addressdetails: "1",
         });
-        const result = parseNominatimPlace(
-          await requestNominatim(`/reverse?${params.toString()}`, controller.signal),
+        const [result] = toPlaceList(
+          await requestGeocoding(params, controller.signal),
         );
         if (requestId !== requestIdRef.current) return;
         if (!result) {
@@ -219,14 +199,11 @@ export function AddressMapPicker({
 
     try {
       const params = new URLSearchParams({
-        q: `${searchTerm}, Indonesia`,
-        format: "jsonv2",
-        addressdetails: "1",
-        limit: "5",
-        countrycodes: "id",
+        type: "search",
+        text: searchTerm,
       });
       const results = toPlaceList(
-        await requestNominatim(`/search?${params.toString()}`, controller.signal),
+        await requestGeocoding(params, controller.signal),
       );
       if (requestId !== requestIdRef.current) return;
       setPlaces(results);
@@ -245,7 +222,7 @@ export function AddressMapPicker({
     }
   }
 
-  async function choosePlace(place: NominatimPlace) {
+  async function choosePlace(place: AddressPlace) {
     setSelection(toSelection(place));
     setPlaces([]);
     setMapError(null);
@@ -414,7 +391,7 @@ export function AddressMapPicker({
             <div
               ref={mapElementRef}
               role="application"
-              aria-label="Peta OpenStreetMap untuk memilih lokasi"
+              aria-label="Peta untuk memilih lokasi"
               className="address-map h-[min(46dvh,34rem)] min-h-64 w-full bg-surface sm:h-[min(54dvh,34rem)] sm:min-h-72"
             />
             {!mapReady && !mapError && (
@@ -445,8 +422,7 @@ export function AddressMapPicker({
             </div>
           )}
           <p className="text-xs leading-5 text-on-surface-muted">
-            Peta dari OpenStreetMap. Pencarian alamat gratis dari Nominatim; gunakan tombol Cari
-            seperlunya, bukan autocomplete.
+            Peta dari OpenStreetMap; pencarian alamat dan koordinat disediakan Geoapify.
           </p>
         </div>
 
